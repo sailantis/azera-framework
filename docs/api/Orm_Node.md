@@ -29,12 +29,14 @@ not PHP objects. Objects would break both the diff and the L2 cache story.
 - `public` array `$data` · <small>[🗎](../../src/Orm/Node.php)</small>
 - `public` int `$state` · <small>[🗎](../../src/Orm/Node.php)</small>
 - `public` array `$changedFields` · <small>[🗎](../../src/Orm/Node.php)</small>
+- `public` [ConflictTarget](Orm_ConflictTarget.md)|null `$conflict` · <small>[🗎](../../src/Orm/Node.php)</small>
+- `public` array|null `$upsertColumns` · <small>[🗎](../../src/Orm/Node.php)</small>
 
 ## Public methods
 
 ### __construct() · <small>[🗎](../../src/Orm/Node.php#L39)</small>
 
-`public function __construct(string $class, array $id, array $data, int $state = 1, array $changedFields = []): mixed`
+`public function __construct(string $class, array $id, array $data, int $state = 1, array $changedFields = [], Azera\Orm\ConflictTarget|null $conflict = null, array|null $upsertColumns = null): mixed`
 
 **Parameters**
 
@@ -45,6 +47,8 @@ not PHP objects. Objects would break both the diff and the L2 cache story.
 | `$data` | array | - |  |
 | `$state` | int | `1` |  |
 | `$changedFields` | array | `[]` |  |
+| `$conflict` | [ConflictTarget](Orm_ConflictTarget.md)\|null | `null` |  |
+| `$upsertColumns` | array\|null | `null` |  |
 
 **Return value**
 
@@ -53,7 +57,7 @@ not PHP objects. Objects would break both the diff and the L2 cache story.
 
 ---
 
-### isScheduled() · <small>[🗎](../../src/Orm/Node.php#L47)</small>
+### isScheduled() · <small>[🗎](../../src/Orm/Node.php#L60)</small>
 
 `public function isScheduled(): bool`
 

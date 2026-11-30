@@ -213,6 +213,7 @@
 
 ### `Azera\Orm`
 
+- [ConflictTarget](Orm_ConflictTarget.md) `Azera\Orm\ConflictTarget`
 - [Document](Orm_Document.md) `Azera\Orm\Document`
 - [EntityManager](Orm_EntityManager.md) `Azera\Orm\EntityManager`
 - [FastHydrator](Orm_FastHydrator.md) `Azera\Orm\FastHydrator`

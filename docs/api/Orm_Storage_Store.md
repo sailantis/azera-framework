@@ -14,7 +14,7 @@ implement this interface, register under a name, annotate #[Entity].
 
 ## Public methods
 
-### txTarget() · <small>[🗎](../../src/Orm/Storage/Store.php#L24)</small>
+### txTarget() · <small>[🗎](../../src/Orm/Storage/Store.php#L26)</small>
 
 `public function txTarget(array $meta): string`
 
@@ -37,7 +37,7 @@ return a constant token (their connection is fixed per instance).
 
 ---
 
-### insertOne() · <small>[🗎](../../src/Orm/Storage/Store.php#L32)</small>
+### insertOne() · <small>[🗎](../../src/Orm/Storage/Store.php#L34)</small>
 
 `public function insertOne(string $class, array $data): array`
 
@@ -59,7 +59,7 @@ Returns raw row(s) for backfill: ['row' => ?array, 'id' => int|string|null].
 
 ---
 
-### updateOne() · <small>[🗎](../../src/Orm/Storage/Store.php#L41)</small>
+### updateOne() · <small>[🗎](../../src/Orm/Storage/Store.php#L43)</small>
 
 `public function updateOne(string $class, array $data, array $id): array`
 
@@ -80,14 +80,26 @@ Update one entity by PK values.
 
 ---
 
-### upsertOne() · <small>[🗎](../../src/Orm/Storage/Store.php#L54)</small>
+### upsertOne() · <small>[🗎](../../src/Orm/Storage/Store.php#L71)</small>
 
-`public function upsertOne(string $class, array $data): array`
+`public function upsertOne(string $class, array $data, Azera\Orm\ConflictTarget|null $on = null, array|null $updateColumns = null): array`
 
 Atomic UPSERT: INSERT ... ON CONFLICT DO UPDATE (SQL) / updateOne
-with upsert:true (Mongo). The caller-set PK is the conflict target —
-$data must carry every PK column. Existence is resolved BY THE
-DATABASE at write time: no prior SELECT, no insert-or-update guess.
+with upsert:true (Mongo). Existence is resolved BY THE DATABASE at
+write time: no prior SELECT, no insert-or-update guess.
+
+$on selects the uniqueness key the statement conflicts on:
+
+- null: the caller-set PK — $data must carry every PK column.
+- a [`ConflictTarget`](Orm_ConflictTarget.md): that column list (plus its
+  predicate, when the index is partial). Required whenever the PK is
+  database-generated or the real uniqueness lives elsewhere.
+
+$updateColumns restricts what the CONFLICT ACTION may write; null
+writes every non-target column present in $data. Needed on wide rows
+where a full-payload update would clobber state the caller does not
+own (a credential revision, a counter, a workspace binding). An empty
+list means "insert if absent, change nothing on conflict".
 
 Returns raw row(s) for backfill, same contract as insertOne
 (RETURNING * when unset non-PK columns should refresh DB defaults).
@@ -98,6 +110,8 @@ Returns raw row(s) for backfill, same contract as insertOne
 |---|---|---|---|
 | `$class` | string | - |  |
 | `$data` | array | - | column-name-keyed raw values (PK included) |
+| `$on` | [ConflictTarget](Orm_ConflictTarget.md)\|null | `null` | key to conflict on; null = the PK |
+| `$updateColumns` | array\|null | `null` | columns the conflict action may write; null = all non-target |
 
 **Return value**
 
@@ -106,7 +120,7 @@ Returns raw row(s) for backfill, same contract as insertOne
 
 ---
 
-### deleteOne() · <small>[🗎](../../src/Orm/Storage/Store.php#L60)</small>
+### deleteOne() · <small>[🗎](../../src/Orm/Storage/Store.php#L82)</small>
 
 `public function deleteOne(string $class, array $id): void`
 
@@ -126,7 +140,7 @@ Delete one entity by PK values.
 
 ---
 
-### findBy() · <small>[🗎](../../src/Orm/Storage/Store.php#L69)</small>
+### findBy() · <small>[🗎](../../src/Orm/Storage/Store.php#L91)</small>
 
 `public function findBy(string $class, array $where): array`
 
@@ -146,7 +160,7 @@ Read raw rows. Returns plain assoc rows (no ResultSet).
 
 ---
 
-### findByPk() · <small>[🗎](../../src/Orm/Storage/Store.php#L77)</small>
+### findByPk() · <small>[🗎](../../src/Orm/Storage/Store.php#L99)</small>
 
 `public function findByPk(string $class, array $id): array|null`
 
@@ -166,7 +180,7 @@ Read one raw row by PK values (null when missing).
 
 ---
 
-### count() · <small>[🗎](../../src/Orm/Storage/Store.php#L83)</small>
+### count() · <small>[🗎](../../src/Orm/Storage/Store.php#L105)</small>
 
 `public function count(string $class, array $where = []): int`
 
@@ -186,7 +200,7 @@ Count matching rows.
 
 ---
 
-### begin() · <small>[🗎](../../src/Orm/Storage/Store.php#L95)</small>
+### begin() · <small>[🗎](../../src/Orm/Storage/Store.php#L117)</small>
 
 `public function begin(array|null $meta = null): void`
 
@@ -211,7 +225,7 @@ Null = the store's default target.
 
 ---
 
-### commit() · <small>[🗎](../../src/Orm/Storage/Store.php#L103)</small>
+### commit() · <small>[🗎](../../src/Orm/Storage/Store.php#L125)</small>
 
 `public function commit(array|null $meta = null): void`
 
@@ -233,7 +247,7 @@ store began (the legacy bare-call semantic, generalized to the map).
 
 ---
 
-### rollback() · <small>[🗎](../../src/Orm/Storage/Store.php#L108)</small>
+### rollback() · <small>[🗎](../../src/Orm/Storage/Store.php#L130)</small>
 
 `public function rollback(array|null $meta = null): void`
 
@@ -252,7 +266,7 @@ Rollback — same target addressing as [`Store::commit()`](Orm_Storage_Store.md#
 
 ---
 
-### inTransaction() · <small>[🗎](../../src/Orm/Storage/Store.php#L115)</small>
+### inTransaction() · <small>[🗎](../../src/Orm/Storage/Store.php#L137)</small>
 
 `public function inTransaction(array|null $meta = null): bool`
 
@@ -273,7 +287,7 @@ instead of double-beginning). Null meta: any of the store's targets.
 
 ---
 
-### enrichMetadata() · <small>[🗎](../../src/Orm/Storage/Store.php#L136)</small>
+### enrichMetadata() · <small>[🗎](../../src/Orm/Storage/Store.php#L158)</small>
 
 `public function enrichMetadata(array $meta, ReflectionClass $class): array`
 

@@ -573,30 +573,16 @@ Set the current resolved route information.
 
 ---
 
-### clearRequestScope() · <small>[🗎](../../src/AppContext.php#L694)</small>
+### clearRequestScope() · <small>[🗎](../../src/AppContext.php#L680)</small>
 
 `public function clearRequestScope(): void`
 
-Clear all request-scoped state on this context.
+Clear request-scoped state for persistent application servers.
 
-Under a persistent application server (RoadRunner, Swoole, FrankenPHP,
-Octane, …) the AppContext survives across many requests. This method
-resets the per-request services so the next request starts clean:
-
- - the request-scoped container entries (Request, Session, Cookies, Flash)
-   are removed so their accessors resolve fresh instances on demand;
- - the current [`ResolvedRoute`](Core_ResolvedRoute.md) value is cleared;
- - every service registered on the container that implements
-   [`RequestScoped`](Lifecycle_RequestScoped.md) has its [`RequestScoped::resetState()`](Lifecycle_RequestScoped.md#resetstate) hook
-   called — this covers the ORM Heap and EntityManager, whose identity
-   state is wiped in place while their instances stay registered
-   (persistent-worker contract: handles survive, state dies).
-
-Persistent infrastructure is deliberately left untouched — database
-manager, cache/Redis backends, queue, logger and event dispatcher keep
-their handles and connections alive across requests.
-
-Safe to call repeatedly; a no-op when no request has been processed yet.
+Removes request, session, cookie, flash, and route instances, then calls
+[`RequestScoped::resetState()`](Lifecycle_RequestScoped.md#resetstate) on registered services. Instances and
+infrastructure handles remain available; their request-specific state is reset.
+Safe to call repeatedly.
 
 **Return value**
 
@@ -605,7 +591,7 @@ Safe to call repeatedly; a no-op when no request has been processed yet.
 
 ---
 
-### set() · <small>[🗎](../../src/AppContext.php#L727)</small>
+### set() · <small>[🗎](../../src/AppContext.php#L713)</small>
 
 `public function set(string $id, callable|object|null $service = null): void`
 
@@ -628,7 +614,7 @@ first resolution and their returned object is cached for subsequent lookups.
 
 ---
 
-### has() · <small>[🗎](../../src/AppContext.php#L745)</small>
+### has() · <small>[🗎](../../src/AppContext.php#L731)</small>
 
 `public function has(string $id): bool`
 
@@ -648,7 +634,7 @@ Check if a service is registered in the context.
 
 ---
 
-### get() · <small>[🗎](../../src/AppContext.php#L763)</small>
+### get() · <small>[🗎](../../src/AppContext.php#L749)</small>
 
 `public function get(string $id): object`
 
@@ -677,7 +663,7 @@ auto-wire and instantiate it.
 
 ---
 
-### tryGet() · <small>[🗎](../../src/AppContext.php#L793)</small>
+### tryGet() · <small>[🗎](../../src/AppContext.php#L779)</small>
 
 `public function tryGet(string $id): object|null`
 
@@ -703,7 +689,7 @@ or if a registered factory currently resolves to null.
 
 ---
 
-### getOrNull() · <small>[🗎](../../src/AppContext.php#L820)</small>
+### getOrNull() · <small>[🗎](../../src/AppContext.php#L806)</small>
 
 `public function getOrNull(string $id): object|null`
 
@@ -727,7 +713,7 @@ explicitly.
 
 ---
 
-### resolved() · <small>[🗎](../../src/AppContext.php#L831)</small>
+### resolved() · <small>[🗎](../../src/AppContext.php#L817)</small>
 
 `public function resolved(string $id): object|null`
 

@@ -62,7 +62,7 @@ check whether anything was actually queued, and only then flush.
 
 ---
 
-### delete() · <small>[🗎](../../src/Orm/Document.php#L79)</small>
+### delete() · <small>[🗎](../../src/Orm/Document.php#L73)</small>
 
 `public function delete(): bool`
 
@@ -84,7 +84,7 @@ instances), so this only needs to fail early with a clearer error.
 
 ---
 
-### hasChanged() · <small>[🗎](../../src/Orm/Document.php#L114)</small>
+### hasChanged() · <small>[🗎](../../src/Orm/Document.php#L108)</small>
 
 `public function hasChanged(): bool`
 
@@ -98,7 +98,7 @@ true when any metadata column has a set value).
 
 ---
 
-### changedData() · <small>[🗎](../../src/Orm/Document.php#L125)</small>
+### changedData() · <small>[🗎](../../src/Orm/Document.php#L119)</small>
 
 `public function changedData(): array`
 
@@ -112,7 +112,7 @@ Field-name-keyed map of values that differ from the heap baseline
 
 ---
 
-### loadState() · <small>[🗎](../../src/Orm/Document.php#L134)</small>
+### loadState() · <small>[🗎](../../src/Orm/Document.php#L128)</small>
 
 `public function loadState(): static`
 
@@ -126,7 +126,7 @@ snapshot (the loadState() replacement). No-op for untracked entities.
 
 ---
 
-### refresh() · <small>[🗎](../../src/Orm/Document.php#L145)</small>
+### refresh() · <small>[🗎](../../src/Orm/Document.php#L139)</small>
 
 `public function refresh(): static|null`
 
@@ -142,7 +142,7 @@ documents and documents with scheduled unflushed writes.
 
 ---
 
-### find() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L52)</small>
+### find() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L53)</small>
 
 `public static function find(mixed $id, bool $fresh = false): static|null`
 
@@ -169,7 +169,7 @@ Throws when the entity carries scheduled unflushed writes.
 
 ---
 
-### findOrFail() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L68)</small>
+### findOrFail() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L69)</small>
 
 `public static function findOrFail(mixed $id, bool $fresh = false): static`
 
@@ -193,7 +193,7 @@ Find by ID(s) or throw when nothing matches.
 
 ---
 
-### findOne() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L87)</small>
+### findOne() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L88)</small>
 
 `public static function findOne(array $conditions, bool $fresh = false): static|null`
 
@@ -217,7 +217,7 @@ current values).
 
 ---
 
-### findAll() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L103)</small>
+### findAll() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L104)</small>
 
 `public static function findAll(array $conditions = [], bool $fresh = false): array`
 
@@ -238,7 +238,7 @@ in store row order, as identity-mapped instances.
 
 ---
 
-### create() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L120)</small>
+### create() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L121)</small>
 
 `public static function create(array $values): static`
 
@@ -260,25 +260,40 @@ auto-generated key is backfilled by the EntityManager).
 
 ---
 
-### upsert() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L146)</small>
+### upsert() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L163)</small>
 
-`public static function upsert(array $values): static`
+`public static function upsert(array $values, Azera\Orm\ConflictTarget|null $on = null, array|null $updateColumns = null): static`
 
 Atomic UPSERT (INSERT ... ON CONFLICT DO UPDATE on SQL, `updateOne` with
 `upsert: true` on documents): one statement, no prior SELECT — the
 database resolves insert-vs-update, so there is no unique-violation
-race. Every ID field must be present in $values, since the key is the
-conflict target; on conflict, all non-ID fields from $values are
-written.
+race.
 
-With an incomplete key this degrades to a plain insert (there is no
-conflict target to promise).
+By default every ID field must be present in $values, since the key is
+the conflict target. Pass $on to conflict on a DIFFERENT unique key —
+the form you need when the PK is database-generated or the real
+uniqueness lives in a separate index:
+
+    BillingCustomer::upsert(
+        ['stripe_customer_id' => $id, 'email' => $email],
+        ConflictTarget::columns(['stripe_customer_id'], 'stripe_customer_id IS NOT NULL'),
+    );
+
+On conflict, the non-target fields from $values are written — pass
+$updateColumns to narrow that on a wide row. With an explicit target, a
+null target value throws instead of inserting: it could never match, so
+the upsert would silently duplicate the row.
+
+With an incomplete key (and no target) this degrades to a plain insert
+(there is no conflict target to promise).
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `$values` | array | - | field => value (must include all ID fields) |
+| `$values` | array | - | field => value (must include all ID fields when $on is null) |
+| `$on` | [ConflictTarget](Orm_ConflictTarget.md)\|null | `null` | key to conflict on; null = the ID fields |
+| `$updateColumns` | array\|null | `null` | fields the conflict action may write;<br>null = all non-target, [] = none |
 
 **Return value**
 
@@ -287,7 +302,7 @@ conflict target to promise).
 
 ---
 
-### firstOrCreate() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L172)</small>
+### firstOrCreate() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L192)</small>
 
 `public static function firstOrCreate(array $conditions, array $values = []): static`
 
@@ -312,7 +327,7 @@ callers racing the insert both miss and both create. Use
 
 ---
 
-### updateOrCreate() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L192)</small>
+### updateOrCreate() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L212)</small>
 
 `public static function updateOrCreate(array $conditions, array $values = []): static`
 

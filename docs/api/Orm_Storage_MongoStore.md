@@ -36,7 +36,7 @@ deployments.
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L69)</small>
+### __construct() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L70)</small>
 
 `public function __construct(MongoDB\Client|callable $clientOrResolver, string $database = 'test'): mixed`
 
@@ -54,7 +54,7 @@ deployments.
 
 ---
 
-### insertOne() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L94)</small>
+### insertOne() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L95)</small>
 
 `public function insertOne(string $class, array $data): array`
 
@@ -72,7 +72,7 @@ deployments.
 
 ---
 
-### updateOne() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L115)</small>
+### updateOne() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L116)</small>
 
 `public function updateOne(string $class, array $data, array $id): array`
 
@@ -91,9 +91,9 @@ deployments.
 
 ---
 
-### upsertOne() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L128)</small>
+### upsertOne() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L129)</small>
 
-`public function upsertOne(string $class, array $data): array`
+`public function upsertOne(string $class, array $data, Azera\Orm\ConflictTarget|null $on = null, array|null $updateColumns = null): array`
 
 **Parameters**
 
@@ -101,6 +101,8 @@ deployments.
 |---|---|---|---|
 | `$class` | string | - |  |
 | `$data` | array | - |  |
+| `$on` | [ConflictTarget](Orm_ConflictTarget.md)\|null | `null` |  |
+| `$updateColumns` | array\|null | `null` |  |
 
 **Return value**
 
@@ -109,7 +111,7 @@ deployments.
 
 ---
 
-### deleteOne() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L167)</small>
+### deleteOne() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L211)</small>
 
 `public function deleteOne(string $class, array $id): void`
 
@@ -127,7 +129,7 @@ deployments.
 
 ---
 
-### findBy() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L173)</small>
+### findBy() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L217)</small>
 
 `public function findBy(string $class, array $where): array`
 
@@ -145,7 +147,7 @@ deployments.
 
 ---
 
-### findByPk() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L181)</small>
+### findByPk() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L225)</small>
 
 `public function findByPk(string $class, array $id): array|null`
 
@@ -163,7 +165,7 @@ deployments.
 
 ---
 
-### count() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L189)</small>
+### count() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L233)</small>
 
 `public function count(string $class, array $where = []): int`
 
@@ -181,7 +183,7 @@ deployments.
 
 ---
 
-### begin() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L203)</small>
+### begin() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L247)</small>
 
 `public function begin(array|null $meta = null): void`
 
@@ -204,7 +206,7 @@ so there is nothing to address per class.
 
 ---
 
-### commit() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L205)</small>
+### commit() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L249)</small>
 
 `public function commit(array|null $meta = null): void`
 
@@ -221,7 +223,7 @@ so there is nothing to address per class.
 
 ---
 
-### rollback() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L207)</small>
+### rollback() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L251)</small>
 
 `public function rollback(array|null $meta = null): void`
 
@@ -238,7 +240,7 @@ so there is nothing to address per class.
 
 ---
 
-### inTransaction() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L209)</small>
+### inTransaction() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L253)</small>
 
 `public function inTransaction(array|null $meta = null): bool`
 
@@ -255,7 +257,7 @@ so there is nothing to address per class.
 
 ---
 
-### enrichMetadata() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L238)</small>
+### enrichMetadata() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L282)</small>
 
 `public function enrichMetadata(array $meta, ReflectionClass $class): array`
 
@@ -294,7 +296,7 @@ with the snake/plural convention as fallback — no per-backend key.
 
 ---
 
-### txTarget() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L292)</small>
+### txTarget() · <small>[🗎](../../src/Orm/Storage/MongoStore.php#L336)</small>
 
 `public function txTarget(array $meta): string`
 

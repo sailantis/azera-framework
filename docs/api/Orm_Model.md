@@ -199,7 +199,7 @@ Returns true when a write happened (a no-op flush — nothing scheduled
 
 ---
 
-### delete() · <small>[🗎](../../src/Orm/Model.php#L260)</small>
+### delete() · <small>[🗎](../../src/Orm/Model.php#L254)</small>
 
 `public function delete(): bool`
 
@@ -220,7 +220,7 @@ else is needed here.
 
 ---
 
-### refresh() · <small>[🗎](../../src/Orm/Model.php#L289)</small>
+### refresh() · <small>[🗎](../../src/Orm/Model.php#L283)</small>
 
 `public function refresh(): static|null`
 
@@ -237,7 +237,7 @@ models and models with scheduled unflushed writes.
 
 ---
 
-### hasChanged() · <small>[🗎](../../src/Orm/Model.php#L304)</small>
+### hasChanged() · <small>[🗎](../../src/Orm/Model.php#L298)</small>
 
 `public function hasChanged(): bool`
 
@@ -251,7 +251,7 @@ true when any metadata column has a set value).
 
 ---
 
-### changedData() · <small>[🗎](../../src/Orm/Model.php#L315)</small>
+### changedData() · <small>[🗎](../../src/Orm/Model.php#L309)</small>
 
 `public function changedData(): array`
 
@@ -265,7 +265,7 @@ Field-name-keyed map of values that differ from the heap baseline
 
 ---
 
-### loadState() · <small>[🗎](../../src/Orm/Model.php#L324)</small>
+### loadState() · <small>[🗎](../../src/Orm/Model.php#L318)</small>
 
 `public function loadState(): static`
 
@@ -279,7 +279,7 @@ snapshot (the loadState() replacement). No-op for untracked entities.
 
 ---
 
-### setDefaultRole() · <small>[🗎](../../src/Orm/Model.php#L349)</small>
+### setDefaultRole() · <small>[🗎](../../src/Orm/Model.php#L343)</small>
 
 `public static function setDefaultRole(string $role): void`
 
@@ -298,7 +298,7 @@ Set both the read and write database role for this model class.
 
 ---
 
-### setDefaultReadRole() · <small>[🗎](../../src/Orm/Model.php#L360)</small>
+### setDefaultReadRole() · <small>[🗎](../../src/Orm/Model.php#L354)</small>
 
 `public static function setDefaultReadRole(string $role): void`
 
@@ -317,7 +317,7 @@ Set the database role used for SELECT queries on this model class.
 
 ---
 
-### setDefaultWriteRole() · <small>[🗎](../../src/Orm/Model.php#L370)</small>
+### setDefaultWriteRole() · <small>[🗎](../../src/Orm/Model.php#L364)</small>
 
 `public static function setDefaultWriteRole(string $role): void`
 
@@ -336,7 +336,7 @@ Set the database role used for INSERT/UPDATE/DELETE queries on this model class.
 
 ---
 
-### readRole() · <small>[🗎](../../src/Orm/Model.php#L407)</small>
+### readRole() · <small>[🗎](../../src/Orm/Model.php#L401)</small>
 
 `public function readRole(): string`
 
@@ -350,7 +350,7 @@ Return the database connection role used for read (SELECT) queries.
 
 ---
 
-### writeRole() · <small>[🗎](../../src/Orm/Model.php#L417)</small>
+### writeRole() · <small>[🗎](../../src/Orm/Model.php#L411)</small>
 
 `public function writeRole(): string`
 
@@ -364,7 +364,7 @@ Return the database connection role used for write (INSERT/UPDATE/DELETE) querie
 
 ---
 
-### readConnection() · <small>[🗎](../../src/Orm/Model.php#L429)</small>
+### readConnection() · <small>[🗎](../../src/Orm/Model.php#L423)</small>
 
 `public function readConnection(): Azera\Db\Database`
 
@@ -379,7 +379,7 @@ Resolves the configured read role via [`DatabaseManager::getOrDefault()`](Db_Dat
 
 ---
 
-### writeConnection() · <small>[🗎](../../src/Orm/Model.php#L442)</small>
+### writeConnection() · <small>[🗎](../../src/Orm/Model.php#L436)</small>
 
 `public function writeConnection(): Azera\Db\Database`
 
@@ -394,7 +394,7 @@ Resolves the configured write role via [`DatabaseManager::getOrDefault()`](Db_Da
 
 ---
 
-### find() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L52)</small>
+### find() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L53)</small>
 
 `public static function find(mixed $id, bool $fresh = false): static|null`
 
@@ -421,7 +421,7 @@ Throws when the entity carries scheduled unflushed writes.
 
 ---
 
-### findOrFail() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L68)</small>
+### findOrFail() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L69)</small>
 
 `public static function findOrFail(mixed $id, bool $fresh = false): static`
 
@@ -445,7 +445,7 @@ Find by ID(s) or throw when nothing matches.
 
 ---
 
-### findOne() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L87)</small>
+### findOne() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L88)</small>
 
 `public static function findOne(array $conditions, bool $fresh = false): static|null`
 
@@ -469,7 +469,7 @@ current values).
 
 ---
 
-### findAll() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L103)</small>
+### findAll() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L104)</small>
 
 `public static function findAll(array $conditions = [], bool $fresh = false): array`
 
@@ -490,7 +490,7 @@ in store row order, as identity-mapped instances.
 
 ---
 
-### create() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L120)</small>
+### create() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L121)</small>
 
 `public static function create(array $values): static`
 
@@ -512,25 +512,40 @@ auto-generated key is backfilled by the EntityManager).
 
 ---
 
-### upsert() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L146)</small>
+### upsert() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L163)</small>
 
-`public static function upsert(array $values): static`
+`public static function upsert(array $values, Azera\Orm\ConflictTarget|null $on = null, array|null $updateColumns = null): static`
 
 Atomic UPSERT (INSERT ... ON CONFLICT DO UPDATE on SQL, `updateOne` with
 `upsert: true` on documents): one statement, no prior SELECT — the
 database resolves insert-vs-update, so there is no unique-violation
-race. Every ID field must be present in $values, since the key is the
-conflict target; on conflict, all non-ID fields from $values are
-written.
+race.
 
-With an incomplete key this degrades to a plain insert (there is no
-conflict target to promise).
+By default every ID field must be present in $values, since the key is
+the conflict target. Pass $on to conflict on a DIFFERENT unique key —
+the form you need when the PK is database-generated or the real
+uniqueness lives in a separate index:
+
+    BillingCustomer::upsert(
+        ['stripe_customer_id' => $id, 'email' => $email],
+        ConflictTarget::columns(['stripe_customer_id'], 'stripe_customer_id IS NOT NULL'),
+    );
+
+On conflict, the non-target fields from $values are written — pass
+$updateColumns to narrow that on a wide row. With an explicit target, a
+null target value throws instead of inserting: it could never match, so
+the upsert would silently duplicate the row.
+
+With an incomplete key (and no target) this degrades to a plain insert
+(there is no conflict target to promise).
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `$values` | array | - | field => value (must include all ID fields) |
+| `$values` | array | - | field => value (must include all ID fields when $on is null) |
+| `$on` | [ConflictTarget](Orm_ConflictTarget.md)\|null | `null` | key to conflict on; null = the ID fields |
+| `$updateColumns` | array\|null | `null` | fields the conflict action may write;<br>null = all non-target, [] = none |
 
 **Return value**
 
@@ -539,7 +554,7 @@ conflict target to promise).
 
 ---
 
-### firstOrCreate() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L172)</small>
+### firstOrCreate() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L192)</small>
 
 `public static function firstOrCreate(array $conditions, array $values = []): static`
 
@@ -564,7 +579,7 @@ callers racing the insert both miss and both create. Use
 
 ---
 
-### updateOrCreate() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L192)</small>
+### updateOrCreate() · <small>[🗎](../../src/Orm/Concerns/EntityFacade.php#L212)</small>
 
 `public static function updateOrCreate(array $conditions, array $values = []): static`
 

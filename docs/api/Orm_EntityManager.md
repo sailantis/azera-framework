@@ -37,7 +37,7 @@ contract as Heap).
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Orm/EntityManager.php#L49)</small>
+### __construct() · <small>[🗎](../../src/Orm/EntityManager.php#L47)</small>
 
 `public function __construct(Azera\Orm\Heap $heap, object|null $db = null): mixed`
 
@@ -55,7 +55,7 @@ contract as Heap).
 
 ---
 
-### heap() · <small>[🗎](../../src/Orm/EntityManager.php#L59)</small>
+### heap() · <small>[🗎](../../src/Orm/EntityManager.php#L57)</small>
 
 `public function heap(): Azera\Orm\Heap`
 
@@ -68,7 +68,7 @@ The shared identity map.
 
 ---
 
-### find() · <small>[🗎](../../src/Orm/EntityManager.php#L83)</small>
+### find() · <small>[🗎](../../src/Orm/EntityManager.php#L81)</small>
 
 `public function find(string $class, array $id, bool $fresh = false): object|null`
 
@@ -100,7 +100,7 @@ throws instead of silently discarding pending work.
 
 ---
 
-### findBy() · <small>[🗎](../../src/Orm/EntityManager.php#L123)</small>
+### findBy() · <small>[🗎](../../src/Orm/EntityManager.php#L121)</small>
 
 `public function findBy(string $class, array $where, bool $fresh = false): array`
 
@@ -125,7 +125,7 @@ scheduled writes keep their in-request state.
 
 ---
 
-### refresh() · <small>[🗎](../../src/Orm/EntityManager.php#L146)</small>
+### refresh() · <small>[🗎](../../src/Orm/EntityManager.php#L144)</small>
 
 `public function refresh(object $entity): object|null`
 
@@ -157,7 +157,7 @@ writes throw (a re-read would clobber queued work - flush() first).
 
 ---
 
-### persist() · <small>[🗎](../../src/Orm/EntityManager.php#L182)</small>
+### persist() · <small>[🗎](../../src/Orm/EntityManager.php#L180)</small>
 
 `public function persist(object $entity): static`
 
@@ -179,25 +179,44 @@ Explicit intent - flush() sees ONLY what was persisted here
 
 ---
 
-### upsert() · <small>[🗎](../../src/Orm/EntityManager.php#L207)</small>
+### upsert() · <small>[🗎](../../src/Orm/EntityManager.php#L227)</small>
 
-`public function upsert(object $entity): static`
+`public function upsert(object $entity, Azera\Orm\ConflictTarget|null $on = null, array|null $updateColumns = null): static`
 
 Queue a single-statement UPSERT (INSERT ... ON CONFLICT DO UPDATE /
 mongo updateOne upsert:true): the DATABASE resolves insert-vs-update
 at write time - no prior SELECT, no insert-or-update guess, no
 unique-violation race. Deliberately intent-based like persist(): the
-caller asserts "row with this PK should exist afterwards", and the
+caller asserts "a row with this key should exist afterwards", and the
 store makes it so atomically.
 
-Requires a full identity (every PK field set) - the PK is the
-conflict target. Anything less is an ordinary insert.
+The conflict target is the PK by default - which requires a full
+identity (every PK field set); anything less degrades to an ordinary
+insert. Pass $on to conflict on a DIFFERENT unique key instead:
+
+    $em->upsert($customer, ConflictTarget::columns(
+        ['stripe_customer_id'],
+        'stripe_customer_id IS NOT NULL',   // partial index predicate
+    ));
+
+That form is what makes the call idempotent for a table whose PK is
+database-generated (a uuid the caller has not got yet) and whose real
+uniqueness lives in a separate index. An explicit target IS a promise,
+so an unset target column throws rather than quietly inserting.
+
+On a WIDE row the conflict action must be narrowed: writing every
+non-target column from the payload would clobber state the caller does
+not own (a credential revision, a counter, a workspace binding). Pass
+$updateColumns to name exactly what the upsert may change; [] means
+insert-if-absent and leave an existing row untouched.
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
 | `$entity` | object | - |  |
+| `$on` | [ConflictTarget](Orm_ConflictTarget.md)\|null | `null` | the key to conflict on; null = the PK |
+| `$updateColumns` | array\|null | `null` | columns the conflict action may write;<br>null = every non-target column in the<br>payload, [] = change nothing |
 
 **Return value**
 
@@ -206,7 +225,7 @@ conflict target. Anything less is an ordinary insert.
 
 ---
 
-### remove() · <small>[🗎](../../src/Orm/EntityManager.php#L250)</small>
+### remove() · <small>[🗎](../../src/Orm/EntityManager.php#L331)</small>
 
 `public function remove(object $entity): static`
 
@@ -242,12 +261,18 @@ reached storage yet).
 
 ---
 
-### flush() · <small>[🗎](../../src/Orm/EntityManager.php#L285)</small>
+### flush() · <small>[🗎](../../src/Orm/EntityManager.php#L372)</small>
 
 `public function flush(): void`
 
 Execute all scheduled writes in ONE transaction
 (diff -> order -> execute -> backfill).
+
+This is a UNIT-OF-WORK flush: everything queued runs, in dependency
+order. Facade `save()` does NOT use it — it uses
+`flushEntity()`, which writes only what the entity needs. Reach
+for flush() when you have deliberately batched several entities and
+want them atomic together.
 
 Transaction control follows the SCHEDULED WORK's (store, txTarget)
 grouping: all scheduled classes must resolve to ONE store instance
@@ -265,7 +290,48 @@ span connections (per-target txs, best-effort all-or-nothing).
 
 ---
 
-### flushAll() · <small>[🗎](../../src/Orm/EntityManager.php#L348)</small>
+### flushEntity() · <small>[🗎](../../src/Orm/EntityManager.php#L408)</small>
+
+`public function flushEntity(object $entity): bool`
+
+Execute ONLY the work scheduled for $entity, leaving every other
+pending write alone.
+
+This is what `save()` uses, and the distinction from `flush()` is
+load-bearing. A facade `save()` means "make THIS row durable". With
+a whole-heap flush, one entity's save is silently coupled to every
+other entity that happens to be scheduled in the same request, and
+a failure in one poisons the other:
+
+  $customer->save();            // INSERT customers  -> pending
+  $session->save();             // ALSO flushes the customers INSERT
+
+That coupling turned a recoverable duplicate-key write into a
+webhook 500: saving the checkout session retried an unrelated
+customer INSERT that had already failed, so the save that was
+supposed to RECORD the failure threw the same unique violation and
+the original cause was discarded.
+
+Writes the target cannot proceed without are still honoured: a
+`belongsTo` owner whose generated PK feeds this entity's FK is part
+of the same unit of work, so those nodes flush alongside it rather
+than being deferred.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$entity` | object | - |  |
+
+**Return value**
+
+- Type: `bool`
+- Description: True when this entity actually had something to write
+
+
+---
+
+### flushAll() · <small>[🗎](../../src/Orm/EntityManager.php#L552)</small>
 
 `public function flushAll(): void`
 
@@ -291,7 +357,7 @@ flush() when the whole write set shares one connection target.
 
 ---
 
-### detach() · <small>[🗎](../../src/Orm/EntityManager.php#L418)</small>
+### detach() · <small>[🗎](../../src/Orm/EntityManager.php#L658)</small>
 
 `public function detach(object $entity): void`
 
@@ -310,7 +376,7 @@ Drop an entity from identity tracking (no storage effect).
 
 ---
 
-### adopt() · <small>[🗎](../../src/Orm/EntityManager.php#L454)</small>
+### adopt() · <small>[🗎](../../src/Orm/EntityManager.php#L694)</small>
 
 `public function adopt(object $entity): object`
 
@@ -357,7 +423,7 @@ keeps those entities apart).
 
 ---
 
-### track() · <small>[🗎](../../src/Orm/EntityManager.php#L511)</small>
+### track() · <small>[🗎](../../src/Orm/EntityManager.php#L751)</small>
 
 `public function track(object $entity): object`
 
@@ -380,7 +446,7 @@ SQL only for fields changed after the track() call.
 
 ---
 
-### contains() · <small>[🗎](../../src/Orm/EntityManager.php#L533)</small>
+### contains() · <small>[🗎](../../src/Orm/EntityManager.php#L773)</small>
 
 `public function contains(object $entity): bool`
 
@@ -399,7 +465,7 @@ Whether the entity is tracked in the request heap.
 
 ---
 
-### isScheduled() · <small>[🗎](../../src/Orm/EntityManager.php#L541)</small>
+### isScheduled() · <small>[🗎](../../src/Orm/EntityManager.php#L781)</small>
 
 `public function isScheduled(object $entity): bool`
 
@@ -418,7 +484,7 @@ Whether the entity has scheduled work in the current flush cycle.
 
 ---
 
-### dirtyData() · <small>[🗎](../../src/Orm/EntityManager.php#L565)</small>
+### dirtyData() · <small>[🗎](../../src/Orm/EntityManager.php#L805)</small>
 
 `public function dirtyData(object $entity): array`
 
@@ -448,7 +514,7 @@ guard's problem, not a data diff).
 
 ---
 
-### isDirty() · <small>[🗎](../../src/Orm/EntityManager.php#L613)</small>
+### isDirty() · <small>[🗎](../../src/Orm/EntityManager.php#L853)</small>
 
 `public function isDirty(object $entity): bool`
 
@@ -468,7 +534,7 @@ true - it has pending state that adopt+flush would write).
 
 ---
 
-### revert() · <small>[🗎](../../src/Orm/EntityManager.php#L623)</small>
+### revert() · <small>[🗎](../../src/Orm/EntityManager.php#L863)</small>
 
 `public function revert(object $entity): void`
 
@@ -489,7 +555,7 @@ entities - nothing to revert to.
 
 ---
 
-### clear() · <small>[🗎](../../src/Orm/EntityManager.php#L654)</small>
+### clear() · <small>[🗎](../../src/Orm/EntityManager.php#L894)</small>
 
 `public function clear(): void`
 
@@ -503,7 +569,7 @@ work is dropped, NOT flushed - explicit clear means "forget".
 
 ---
 
-### resetState() · <small>[🗎](../../src/Orm/EntityManager.php#L666)</small>
+### resetState() · <small>[🗎](../../src/Orm/EntityManager.php#L906)</small>
 
 `public function resetState(): void`
 
@@ -520,7 +586,7 @@ rebuilds it from the then-current manager.
 
 ---
 
-### setStore() · <small>[🗎](../../src/Orm/EntityManager.php#L1145)</small>
+### setStore() · <small>[🗎](../../src/Orm/EntityManager.php#L1391)</small>
 
 `public function setStore(string $type, Azera\Orm\Storage\Store $store): static`
 

@@ -29,7 +29,7 @@ Database instance.
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L48)</small>
+### __construct() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L49)</small>
 
 `public function __construct(Azera\Db\DatabaseManager|null $dbm = null, string $readRole = 'read', string $writeRole = 'write'): mixed`
 
@@ -48,7 +48,7 @@ Database instance.
 
 ---
 
-### txTarget() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L61)</small>
+### txTarget() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L62)</small>
 
 `public function txTarget(array $meta): string`
 
@@ -69,7 +69,7 @@ two classes sharing a write role share one transaction target.
 
 ---
 
-### insertOne() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L91)</small>
+### insertOne() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L92)</small>
 
 `public function insertOne(string $class, array $data): array`
 
@@ -87,7 +87,7 @@ two classes sharing a write role share one transaction target.
 
 ---
 
-### updateOne() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L143)</small>
+### updateOne() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L144)</small>
 
 `public function updateOne(string $class, array $data, array $id): array`
 
@@ -106,9 +106,9 @@ two classes sharing a write role share one transaction target.
 
 ---
 
-### upsertOne() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L154)</small>
+### upsertOne() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L155)</small>
 
-`public function upsertOne(string $class, array $data): array`
+`public function upsertOne(string $class, array $data, Azera\Orm\ConflictTarget|null $on = null, array|null $updateColumns = null): array`
 
 **Parameters**
 
@@ -116,6 +116,8 @@ two classes sharing a write role share one transaction target.
 |---|---|---|---|
 | `$class` | string | - |  |
 | `$data` | array | - |  |
+| `$on` | [ConflictTarget](Orm_ConflictTarget.md)\|null | `null` |  |
+| `$updateColumns` | array\|null | `null` |  |
 
 **Return value**
 
@@ -124,7 +126,7 @@ two classes sharing a write role share one transaction target.
 
 ---
 
-### deleteOne() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L188)</small>
+### deleteOne() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L202)</small>
 
 `public function deleteOne(string $class, array $id): void`
 
@@ -142,7 +144,7 @@ two classes sharing a write role share one transaction target.
 
 ---
 
-### findBy() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L196)</small>
+### findBy() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L210)</small>
 
 `public function findBy(string $class, array $where): array`
 
@@ -160,7 +162,7 @@ two classes sharing a write role share one transaction target.
 
 ---
 
-### findByPk() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L205)</small>
+### findByPk() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L219)</small>
 
 `public function findByPk(string $class, array $id): array|null`
 
@@ -178,7 +180,7 @@ two classes sharing a write role share one transaction target.
 
 ---
 
-### count() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L211)</small>
+### count() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L225)</small>
 
 `public function count(string $class, array $where = []): int`
 
@@ -196,7 +198,7 @@ two classes sharing a write role share one transaction target.
 
 ---
 
-### begin() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L229)</small>
+### begin() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L243)</small>
 
 `public function begin(array|null $meta = null): void`
 
@@ -221,7 +223,7 @@ implicitly by routing and never committed/rolled back by this store.
 
 ---
 
-### commit() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L246)</small>
+### commit() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L260)</small>
 
 `public function commit(array|null $meta = null): void`
 
@@ -238,7 +240,7 @@ implicitly by routing and never committed/rolled back by this store.
 
 ---
 
-### rollback() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L254)</small>
+### rollback() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L268)</small>
 
 `public function rollback(array|null $meta = null): void`
 
@@ -255,7 +257,7 @@ implicitly by routing and never committed/rolled back by this store.
 
 ---
 
-### inTransaction() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L268)</small>
+### inTransaction() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L282)</small>
 
 `public function inTransaction(array|null $meta = null): bool`
 
@@ -277,7 +279,7 @@ store began, else the constructor-default write connection.
 
 ---
 
-### enrichMetadata() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L531)</small>
+### enrichMetadata() · <small>[🗎](../../src/Orm/Storage/PdoStore.php#L587)</small>
 
 `public function enrichMetadata(array $meta, ReflectionClass $class): array`
 
