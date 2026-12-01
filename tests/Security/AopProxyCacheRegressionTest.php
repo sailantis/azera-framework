@@ -251,10 +251,12 @@ class AopProxyCacheRegressionTest extends TestCase
         self::assertNotNull($a);
         self::assertSame($a, $b, 'the same target must yield the same proxy class');
 
-        // The digest is 16 hex chars of sha256 over (version, class, body); the
-        // filename carries the same digest, which is how reuse is matched.
+        // The class name carries the digest of (version, class, body), which is what
+        // makes a changed body a new class instead of a redeclaration. The FILE name
+        // deliberately does not: it is keyed by namespace and class so a change can
+        // replace it in place.
         self::assertMatchesRegularExpression('/_[0-9a-f]{16}$/', $a);
-        self::assertStringContainsString(substr((string) $a, -16), basename((string) $first->proxyPath($ref)));
+        self::assertStringNotContainsString(substr((string) $a, -16), basename((string) $first->proxyPath($ref)));
     }
 
     /**

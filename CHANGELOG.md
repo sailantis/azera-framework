@@ -10,52 +10,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Generated proxies embed advice arguments and parameter names.** `AopRuntime::plan()`
-  constructs advice without reflection; attribute changes alter the digest.
-  `GENERATOR_VERSION` is `7`.
-- **AOP caching uses per-class pointers and content-addressed bodies.** Matching pointers
-  skip generation; timestamps are hints. Memoization runs before reflection (~3 µs warm
-  lookup versus ~140 µs for scanning and generation). Files are backdated for OPcache.
-- **AOP cache tools** `cache:prune --only=aop` and `cache:status` use pointers to find
-  obsolete bodies without a class list.
-- **`setAopCacheDir(null)` selects `eval()` without disk caching.**
+  constructs advice without reflection. Attribute changes alter the digest;
+  `GENERATOR_VERSION` is `8`.
+- **AOP stores one proxy file per class.** Its header records the generator version, target
+  and proxy classes, advice map, and source `mtime:size`. Matching metadata skips
+  regeneration; a warm lookup took ~3 µs versus ~140 µs for scanning and generation in the
+  measured setup. Files are backdated for OPcache, and unchanged bodies retain their mtime.
+  The emitted-body digest is now in the class name; the file path is keyed by namespace
+  and class, so updates replace it in place.
+- **`cache:status` reads headers to report proxies, their sizes, and files left by earlier
+  releases.**
 - **Event dispatch caches listeners by event class in priority order.** `listen()` refreshes
   the bounded cache; class-string listeners remain lazy.
-- **AOP uses a shared `Invocation` model.** Interceptors implement
-  `intercept(Invocation $invocation, callable $next): mixed`. Pipelines compose once;
+- **AOP uses a shared `Invocation` model.** Interceptors now implement
+  `intercept(Invocation $invocation, callable $next): mixed`. Pipelines compose once and
   proxies reuse per-method plans. `Pipeline::call()` and `handle()` accept invocation
-  data, and invocation advice overrides constructor defaults. This changes signatures
-  and removes `ProxyFactory::setCurrent()` and `current()`; `Pipeline::through()` remains
-  a deprecated immutable alias. See [docs/UPGRADING.md](docs/UPGRADING.md).
+  data; advice overrides constructor defaults. This changes signatures and removes
+  `ProxyFactory::setCurrent()` and `current()`. `Pipeline::through()` remains as a
+  deprecated immutable alias. See [docs/UPGRADING.md](docs/UPGRADING.md).
 - `DatabaseManager::peek(string $role): ?Database` returns an instantiated connection
   without invoking its factory.
-- **Cache keys use typed `xxh128` digests** of identity, method, and arguments; existing
-  entries are invalidated. Explicit placeholders encode values by type.
+- **Cache keys use typed `xxh128` digests** of identity, method, and arguments, invalidating
+  existing entries. Explicit placeholders encode values by type.
 - **Removing an untracked entity with a complete key deletes it from storage.** Use
   `clear()` or `detach()` to remove it only from identity tracking.
-- **`Orm\Concerns\EntityFacade` shares finder and writer helpers across `Model` and
-  `Document`.** SQL query-builder methods remain on `Model`.
+- **`Orm\Concerns\EntityFacade` shares entity finders and writers** across `Model` and
+  `Document`, using the document's configured store. SQL query-builder methods remain on
+  `Model`.
 
 ### Added
 
 - **`Orm\ConflictTarget` supports upserts on alternate unique keys.**
   `Model::upsert()` and `EntityManager::upsert()` accept target columns and an optional
-  partial-index predicate, which PostgreSQL requires to match that index. This supports
-  generated primary keys and natural keys. `$updateColumns` limits conflict updates; `[]`
-  means insert-only. Missing target values throw, and MySQL does not support explicit
+  partial-index predicate, which must match the PostgreSQL index. This supports generated
+  primary keys and natural keys. `$updateColumns` limits conflict updates; `[]` means
+  insert-only. Missing target values are rejected, and MySQL does not support explicit
   targets.
 - **Query-builder conflict targets: `conflictWhere()` and `conflictOnConstraint()`.**
-  `Query::conflictWhere(string)` adds a partial-index predicate to `ON CONFLICT` and can
-  be called before or after `conflict()`. Since predicates are emitted verbatim,
-  placeholders and statement terminators are rejected; PostgreSQL and SQLite require
-  the predicate to infer a partial index. `Query::conflictOnConstraint(string)` targets
-  a named constraint, including exclusion constraints, and cannot be combined with
-  `conflictWhere()`. `conflict()` accepts column lists (arrays or comma-separated
-  strings) or a `ConflictTarget`. PostgreSQL `ignore()` honors explicit targets; SQLite
-  now emits them, enabling partial-index targets.
+  `conflictWhere()` adds a partial-index predicate to `ON CONFLICT` and may be called
+  before or after `conflict()`. Predicates are emitted verbatim, so placeholders and
+  statement terminators are rejected; PostgreSQL and SQLite use them to infer partial
+  indexes. `conflictOnConstraint()` targets a named constraint, including exclusion
+  constraints, and cannot be combined with `conflictWhere()`. `conflict()` accepts column
+  lists or a `ConflictTarget` (arrays or comma-separated strings). PostgreSQL `ignore()`
+  honors explicit targets; SQLite now emits them for partial-index targets.
 - **Prerelease GitHub releases.** SemVer prerelease tags create or update prereleases and
   are excluded from "Latest".
-- **`Document` adds shared entity finders and writers** through `Orm\Concerns\EntityFacade`,
-  using its configured store.
 - **Interceptor registration enables AOP;** without interceptors, `build()` returns raw
   instances.
 - **Container definitions remain separate from resolved instances.** Invalidation keeps
@@ -63,28 +63,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **`where()` preserves a right-hand side of `'0'`.** The previous emptiness check
-  dropped it, producing invalid SQL such as `WHERE ("x" =)`. Only `''` now means there
-  is no right-hand side, as with `IS NULL` and `IS NOT NULL`.
+- **`where()` preserves a right-hand side of `'0'`.** Only `''` now means there is no
+  right-hand side, preventing invalid SQL such as `WHERE ("x" =)`.
 - **Facade saves write only the requested entity and its `belongsTo` owners.**
   `EntityManager::flush()` retains unit-of-work behavior; `flushEntity()` prevents
   unrelated pending writes from masking save errors.
 - **Failed transactions no longer leave scheduled nodes for later flushes.**
 - **`composer install` works outside the monorepo.** The lock file uses the released
   Clarity Engine archive by default; local development can link `dev-main`.
-- **AOP pruning uses directory pointers without resolving interceptors.** It preserves
-  live proxies, while `cache:clear --only=aop` still wipes the cache. Removed
-  `AppContext::buildableClasses()`, `aopProxyFactory()`, and `aopInterceptors()`.
-- **The default AOP cache path is `<temp>/azera_aop`.** Pointer mismatches regenerate
-  proxies, and `setAopCacheDir()` supports custom paths.
+- **The default AOP cache path is `<temp>/azera_aop`.** Header mismatches regenerate
+  proxies; `setAopCacheDir()` supports custom paths.
 - **Advice changes generate new proxies, while existing services retain their plan.**
   Replace workers after advice changes; late interceptor registration rebuilds proxies.
 - **Keyless entities are supported.** `Metadata::pkFields` contains declared keys only
   (version `v11`); key-dependent operations validate keys, and keyless upserts insert.
 - **Explicit cache-key placeholders are typed and key-safe.** Serialization failures are
-  reported; validation checks the template rather than argument contents.
-- **AOP proxies support cloning, serialization, and by-reference variadics.** Terminals
-  are per-call, registries are factory-scoped, and plans refresh on registration.
+  reported, and validation checks the template rather than argument contents.
+- **AOP proxies support cloning, serialization, and by-reference variadics.** Per-call
+  terminals avoid instance binding; registries are factory-scoped and plans refresh on
+  registration.
 - **Transaction interception checks for leaks before commit and rolls back on failure.**
   It recognizes transactions on other roles and uses the manager's default connection.
 - **Store-aware queries reject entities from another store.** `Model::findAll()` uses the

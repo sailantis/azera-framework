@@ -12,8 +12,8 @@ use ReflectionMethod;
  * delegate to `parent::method()`; unadvised methods remain inherited.
  *
  * `buildProxyClass()` memoizes by namespace and target class before reflection,
- * then checks for a loaded class before file I/O. Disk caching uses content-addressed
- * bodies and per-class pointers; a matching source signature skips generation.
+ * then checks for a loaded class before file I/O. Disk caching keeps one file per
+ * class whose metadata header lets a warm load skip generation.
  * Deterministic class names allow OPcache reuse (see `loadCachedProxyClass()`).
  *
  * With no interceptors registered, no proxy is built. An unadvised class
@@ -23,8 +23,10 @@ use ReflectionMethod;
 class ProxyFactory
 {
     /**
-     * Increment when generated code or cache layout changes. The version is part
-     * of proxy identity, so new versions use distinct class names and ignore stale files.
+     * Increment when generated code or cache layout changes.
+     *
+     * The version is folded into the class name and recorded in each file's header,
+     * so a bump declares new classes and makes every existing file read as stale.
      *
      * v2: deterministic class names.
      * v3: direct interceptor calls, reference-preserving arguments, no per-call chain
@@ -33,10 +35,28 @@ class ProxyFactory
      * v5: runtime-managed terminal closures for clone/serialization safety; per-factory
      *     interceptor namespaces.
      * v6: advice arguments embedded in source, so changes produce a new digest.
-     * v7: pre-reflection memoization, per-class pointers and source signatures, and
-     *     existence-only body reuse.
+     * v7: pre-reflection memoization and source signatures, with per-class pointers
+     *     naming content-addressed bodies.
+     * v8: one file per class holding its metadata header, replacing the pointer plus
+     *     body pair; an unchanged proxy is never rewritten.
      */
-    private const GENERATOR_VERSION = 7;
+    private const GENERATOR_VERSION = 8;
+
+    /**
+     * Opens the metadata comment on the line after `<?php`.
+     *
+     * `json_encode()` escapes `/`, so the record can never contain the `*\/`
+     * sequence that would close the comment early.
+     */
+    private const HEADER_PREFIX = '/*azera-aop:';
+
+    /**
+     * Bytes read to reach the metadata header before requiring a proxy file.
+     *
+     * The header holds class names and the interceptor key, so the window must
+     * cover a large advice set; an unterminated header simply reads as absent.
+     */
+    private const HEADER_READ_BYTES = 4096;
 
     /** @var array<class-string<Advice>, InterceptorInterface> */
     private array $interceptors = [];
@@ -48,7 +68,7 @@ class ProxyFactory
      */
     private ?string $namespace = null;
 
-    /** @var array<string, class-string|null> Keyed by `<namespace>\0<class>` — never by body digest. */
+    /** @var array<string, class-string|null> Keyed by `<namespace>\0<class>` â€” never by body digest. */
     private array $proxyClassCache = [];
 
     /** @var array<string, class-string> In-process registry: `<namespace>\0<class>` => loaded proxy class */
@@ -78,7 +98,7 @@ class ProxyFactory
      * The namespace a factory publishing from `$dir` will use.
      *
      * Static and single-sourced: the namespace is baked into generated source and
-     * keys the pointer files, so a caller reasoning about a directory it has no
+     * keys the proxy files, so a caller reasoning about a directory it has no
      * factory for (a maintenance command) must derive exactly the same string.
      * Normalisation lives here, not in each caller.
      *
@@ -133,35 +153,14 @@ class ProxyFactory
     }
 
     /**
-     * Return the proxy file path, or null when disk caching is disabled or no
-     * methods are advised. Used by tooling to locate or warm the exact cache file.
+     * Return the proxy file path, or null when disk caching is disabled.
      *
-     * @return string|null Absolute path, or null.
+     * The path depends on the namespace and target class only, so tooling can
+     * locate or warm the exact cache file without generating anything.
      */
     public function proxyPath(ReflectionClass $ref): ?string
     {
-        if ($this->cacheDir === null) {
-            return null;
-        }
-
-        $advisedMethods = $this->collectAdvisedMethods($ref);
-
-        if ($advisedMethods === []) {
-            return null;
-        }
-
-        return $this->cacheDir . DIRECTORY_SEPARATOR
-            . 'Proxy_' . $this->proxyDigest($ref->getName(), $this->generateProxyCode($ref, $advisedMethods)) . '.php';
-    }
-
-    /**
-     * Return the target class's pointer file, or null without a cache directory.
-     *
-     * Each class keeps one pointer until {@see self::prune()} removes it.
-     */
-    public function pointerFileFor(ReflectionClass $ref): ?string
-    {
-        return $this->cacheDir === null ? null : $this->pointerPath($this->cacheDir, $ref->getName());
+        return $this->cacheDir === null ? null : $this->proxyFileFor($this->cacheDir, $ref->getName());
     }
 
     /**
@@ -194,7 +193,7 @@ class ProxyFactory
         }
 
         if ($this->cacheDir !== null) {
-            $proxyClass = $this->loadCachedProxyClass($ref, $cacheKey);
+            $proxyClass = $this->loadCachedProxyClass($ref);
         } else {
             $advisedMethods = $this->collectAdvisedMethods($ref);
 
@@ -218,59 +217,55 @@ class ProxyFactory
     }
 
     /**
-     * Load the cached proxy when its pointer matches the source and advice map.
+     * Load the cached proxy when its header matches the source and advice map.
      *
-     * Each class has a `Proxy_<key>.ptr` file keyed by generator version, namespace,
-     * and class. It records the current body, advice map, source `mtime:size`, and
-     * proxy class. Missing or invalid pointers and missing bodies trigger generation.
+     * Each class has one `Proxy_<key>.php` file, keyed by namespace and class. Its
+     * first lines carry a metadata header: generator version, target class, proxy
+     * class, advice map, and source `mtime:size`. Missing or foreign headers trigger
+     * generation.
      *
      * A matching signature and advice map skip generation. The signature is a hint:
-     * source edits preserving both mtime and size may reuse the previous body.
-     * Bodies are content-addressed and reused with `is_file()`; the cache directory
-     * is the trust boundary (`0700`, checked by {@see self::assertSafeCacheDir()}).
+     * source edits preserving both mtime and size may reuse the previous body. The
+     * cache directory is the trust boundary (`0700`, checked by
+     * {@see self::assertSafeCacheDir()}).
      *
      * @param ReflectionClass<object> $ref
-     * @param string $cacheKey `<namespace>\0<class>` memo key.
      * @return class-string|null
      */
-    private function loadCachedProxyClass(ReflectionClass $ref, string $cacheKey): ?string
+    private function loadCachedProxyClass(ReflectionClass $ref): ?string
     {
         $className = $ref->getName();
         $dir       = $this->cacheDir;
         \assert($dir !== null);
 
+        $file      = $this->proxyFileFor($dir, $className);
         $signature = $this->sourceSignature($ref);
 
-        // Reuse the body when the source signature and interceptor map match.
+        // Reuse the file when its header still describes the current source and
+        // interceptor map. Without a signature there is no evidence the file
+        // matches the metadata this metadata scan would emit.
         if ($signature !== null) {
-            $current = $this->readPointer($dir, $className);
+            $header = self::readHeader($file);
 
-            if ($current !== null
-                && $current['sig'] === $signature
-                && $current['map'] === $this->interceptorKey()
+            if ($header !== null
+                && $header['class'] === $className
+                && $header['map'] === $this->interceptorKey()
+                && $header['sig'] === $signature
+                && str_starts_with($header['proxy'], 'AzeraAopProxy_'
+                    . str_replace('\\', '_', $className) . '_')
             ) {
-                $path = $dir . DIRECTORY_SEPARATOR . $current['body'];
+                clearstatcache(true, $file);
 
-                // A missing body requires regeneration. Clear cached file metadata
-                // so long-lived workers see the current path.
-                clearstatcache(true, $path);
+                // Avoid requiring a class already declared in this process.
+                if (class_exists($header['proxy'], false)) {
+                    return $header['proxy'];
+                }
 
-                if (is_file($path)) {
-                    // The filename contains the digest used to derive the class name.
-                    $digest     = substr($current['body'], 6, -4);
-                    $proxyClass = $this->proxyClassNameFor($className, $digest);
+                /** @var class-string $loaded */
+                $loaded = require $file;
 
-                    // Avoid requiring a class already declared in this process.
-                    if (class_exists($proxyClass, false)) {
-                        return $proxyClass;
-                    }
-
-                    /** @var class-string $loaded */
-                    $loaded = require $path;
-
-                    if ($loaded === $proxyClass) {
-                        return $loaded;
-                    }
+                if ($loaded === $header['proxy']) {
+                    return $loaded;
                 }
             }
         }
@@ -294,14 +289,13 @@ class ProxyFactory
      */
     private function emitProxyClass(ReflectionClass $ref, string $methodsCode, ?string $signature): string
     {
-        $className    = $ref->getName();
-        $dir          = $this->cacheDir;
+        $className = $ref->getName();
+        $dir       = $this->cacheDir;
         \assert($dir !== null);
 
         $digest         = $this->proxyDigest($className, $methodsCode);
         $proxyClassName = $this->proxyClassNameFor($className, $digest);
-        $fileContents   = $this->buildFileCode($proxyClassName, $className, $methodsCode);
-        $cacheFile      = $dir . DIRECTORY_SEPARATOR . "Proxy_{$digest}.php";
+        $cacheFile      = $this->proxyFileFor($dir, $className);
 
         if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
             throw new \RuntimeException("Unable to create AOP proxy cache directory: {$dir}");
@@ -311,31 +305,48 @@ class ProxyFactory
 
         clearstatcache(true, $cacheFile);
 
-        if (!is_file($cacheFile)) {
-            $this->writeProxyFile($cacheFile, $dir, $fileContents);
+        $current  = is_file($cacheFile) ? self::readHeader($cacheFile) : null;
+        $sameBody = $current !== null && $current['proxy'] === $proxyClassName;
+
+        // Rewrite only when the bytes would differ. A matching class name proves the
+        // body below the header is already current, so a header-only change must keep
+        // the file's mtime: OPcache revalidates on mtime, and recompiling identical
+        // bytecode is exactly the waste this layout exists to avoid.
+        if (!$sameBody
+            || $current['sig'] !== $signature
+            || $current['map'] !== $this->interceptorKey()
+        ) {
+            $this->writeProxyFile(
+                $cacheFile,
+                $dir,
+                $this->buildFileCode($proxyClassName, $className, $methodsCode, $signature),
+                invalidate: !$sameBody,
+                keepMtime: $sameBody ? @filemtime($cacheFile) : null,
+            );
         }
 
         // Another factory may already have declared this identical proxy.
         if (class_exists($proxyClassName, false)) {
-            $this->writePointer($dir, $className, "Proxy_{$digest}.php", $signature, $proxyClassName);
-
             return $proxyClassName;
         }
 
-        // The digest in the filename identifies the expected content; avoid rereading it.
+        // The digest in the class name identifies the expected body; avoid rereading
+        // the file to verify it.
         /** @var class-string $loaded */
         $loaded = require $cacheFile;
 
         if ($loaded !== $proxyClassName) {
-            // Replace a mismatched body and invalidate its possibly shared OPcache entry.
-            $this->writeProxyFile($cacheFile, $dir, $fileContents, invalidate: true);
+            // Replace a mismatched body and invalidate its possibly planted OPcache entry.
+            $this->writeProxyFile(
+                $cacheFile,
+                $dir,
+                $this->buildFileCode($proxyClassName, $className, $methodsCode, $signature),
+                invalidate: true,
+            );
 
             /** @var class-string $loaded */
             $loaded = require $cacheFile;
         }
-
-        // Publish only after loading succeeds.
-        $this->writePointer($dir, $className, "Proxy_{$digest}.php", $signature, $loaded);
 
         return $loaded;
     }
@@ -374,41 +385,57 @@ class ProxyFactory
     }
 
     /**
-     * Return the pointer path for a target class.
+     * Return the proxy file for a target class.
      *
-     * Keep generator version in the record, not the filename, so a version bump
-     * replaces the pointer and makes its previous body eligible for pruning.
+     * Keyed by namespace and class only, so a generator or advice change reuses the
+     * same path; its header then reads as a mismatch and the file is replaced.
      */
-    private function pointerPath(string $dir, string $className): string
+    private function proxyFileFor(string $dir, string $className): string
     {
         $key = hash('xxh3', $this->namespace() . "\0" . $className);
 
-        return $dir . DIRECTORY_SEPARATOR . "Proxy_{$key}.ptr";
+        return $dir . DIRECTORY_SEPARATOR . "Proxy_{$key}.php";
     }
 
     /**
-     * Read a compatible pointer, or return null to trigger regeneration.
+     * Read a proxy file's metadata header, or return null when there is none.
      *
-     * @return array{class: string, body: string, map: string, sig: string|null}|null
+     * Only the first {@see HEADER_READ_BYTES} are read: the header precedes the
+     * class, so a proxy never has to be loaded to decide whether it is current.
+     *
+     * @return array{proxy: class-string, class: string, map: string, sig: string|null}|null
      */
-    private function readPointer(string $dir, string $className): ?array
+    private static function readHeader(string $file): ?array
     {
-        $path = $this->pointerPath($dir, $className);
+        clearstatcache(true, $file);
 
-        clearstatcache(true, $path);
-        $raw = @file_get_contents($path);
+        $raw = @file_get_contents($file, false, null, 0, self::HEADER_READ_BYTES);
 
-        if (!is_string($raw) || $raw === '') {
+        if (!is_string($raw) || !str_starts_with($raw, '<?php')) {
             return null;
         }
 
-        $data = @json_decode($raw, true);
+        $start = strpos($raw, self::HEADER_PREFIX);
+
+        if ($start === false) {
+            return null;
+        }
+
+        $start += strlen(self::HEADER_PREFIX);
+        $end    = strpos($raw, '*/', $start);
+
+        if ($end === false) {
+            return null;
+        }
+
+        $data = @json_decode(substr($raw, $start, $end - $start), true);
 
         if (!is_array($data)
             || ($data['v'] ?? null) !== self::GENERATOR_VERSION
-            || ($data['class'] ?? null) !== $className
-            || !is_string($data['body'] ?? null)
-            || $data['body'] === ''
+            || !is_string($data['proxy'] ?? null)
+            || $data['proxy'] === ''
+            || !is_string($data['class'] ?? null)
+            || $data['class'] === ''
         ) {
             return null;
         }
@@ -417,74 +444,46 @@ class ProxyFactory
         $map = $data['map'] ?? null;
 
         return [
-            'class' => $className,
-            'body'  => $data['body'],
+            'proxy' => $data['proxy'],
+            'class' => $data['class'],
             'map'   => is_string($map) ? $map : '',
             'sig'   => is_string($sig) ? $sig : null,
         ];
     }
 
     /**
-     * Atomically update a target class's pointer when its contents change.
+     * Build the metadata header written above a proxy class.
      *
-     * Pointers are data, not executable code. Every successful load updates the
-     * pointer to the body actually loaded.
-     *
-     * @param class-string $proxyClass The class the body declares.
+     * Kept out of the class body and out of the digest: it changes whenever the
+     * source signature does, which must not mint a new class name.
      */
-    private function writePointer(
-        string $dir,
-        string $className,
-        string $body,
-        ?string $signature,
-        string $proxyClass,
-    ): void {
-        $path = $this->pointerPath($dir, $className);
-
-        $payload = (string) json_encode([
+    private function buildHeader(string $proxyClass, string $className, ?string $signature): string
+    {
+        return self::HEADER_PREFIX . (string) json_encode([
             'v'     => self::GENERATOR_VERSION,
+            'proxy' => $proxyClass,
             'class' => $className,
-            'body'  => $body,
             'map'   => $this->interceptorKey(),
             'sig'   => $signature,
-            'proxy' => $proxyClass,
-        ]);
-
-        clearstatcache(true, $path);
-
-        if (@file_get_contents($path) === $payload) {
-            return;
-        }
-
-        $tmp = @tempnam($dir, 'azera_aop_ptr_');
-
-        if ($tmp === false || @file_put_contents($tmp, $payload, LOCK_EX) === false) {
-            if ($tmp !== false) {
-                @unlink($tmp);
-            }
-
-            // A failed pointer write only causes repeated regeneration; keep the proxy usable.
-            return;
-        }
-
-        @chmod($tmp, 0600);
-
-        if (!@rename($tmp, $path)) {
-            @unlink($tmp);
-            return;
-        }
-
-        clearstatcache(true, $path);
+        ]) . '*/';
     }
 
     /**
      * Atomically write a proxy and backdate it for immediate OPcache caching.
      *
-     * Content-addressed paths are immutable; invalidate only when replacing a
-     * mismatched existing file.
+     * The path is stable per class, so invalidate only when the declared class
+     * (and therefore the body) changes. A rewrite that leaves the body alone keeps
+     * the previous mtime so OPcache does not discard a still-valid op_array.
+     *
+     * @param int|null $keepMtime Timestamp to restore after writing, or null for a new body.
      */
-    private function writeProxyFile(string $cacheFile, string $dir, string $contents, bool $invalidate = false): void
-    {
+    private function writeProxyFile(
+        string $cacheFile,
+        string $dir,
+        string $contents,
+        bool $invalidate = false,
+        ?int $keepMtime = null,
+    ): void {
         if ($invalidate && function_exists('opcache_invalidate')) {
             // Invalidate before replacing the bytes at this path.
             @opcache_invalidate($cacheFile, true);
@@ -509,97 +508,30 @@ class ProxyFactory
         }
 
         clearstatcache(true, $cacheFile);
+
+        if ($keepMtime !== null) {
+            @touch($cacheFile, $keepMtime);
+            clearstatcache(true, $cacheFile);
+
+            return;
+        }
+
         $this->backdateForOpcache($cacheFile);
     }
 
     /**
-     * Remove unreferenced proxy bodies and dangling pointers.
+     * Return whether a proxy file carries a header this generator can read.
      *
-     * All pointers in the directory define the live set, so pruning works from a
-     * cold CLI and across applications. Only `Proxy_<hex>.php` files are candidates;
-     * invalidate OPcache before deleting bodies. Keep uncertain files.
+     * A file without one was written by an earlier layout and will be replaced in
+     * place the next time its class is proxied; nothing reads it. Exposed so
+     * `cache:status` counts those leftovers from a cold CLI, without reimplementing
+     * the header format or needing a class list.
      *
-     * @param int $olderThanSeconds Skip files modified more recently than this.
-     * @return array{removed: int, kept: int, reason?: string}
+     * @internal
      */
-    public function prune(int $olderThanSeconds = 0): array
+    public static function isCurrentProxyFile(string $path): bool
     {
-        $dir = $this->cacheDir;
-
-        if ($dir === null || !is_dir($dir)) {
-            return ['removed' => 0, 'kept' => 0, 'reason' => 'no AOP proxy cache directory'];
-        }
-
-        // Collect bodies referenced by pointers in this directory.
-        $referenced = [];
-        $pointers   = [];
-
-        foreach (glob($dir . DIRECTORY_SEPARATOR . 'Proxy_*.ptr') ?: [] as $pointerPath) {
-            $raw  = @file_get_contents($pointerPath);
-            $data = is_string($raw) && $raw !== '' ? @json_decode($raw, true) : null;
-
-            if (!is_array($data) || !is_string($data['body'] ?? null) || $data['body'] === '') {
-                // Discard malformed pointers; they cannot identify a live body.
-                $pointers[$pointerPath] = null;
-                continue;
-            }
-
-            $referenced[$data['body']] = true;
-            $pointers[$pointerPath]     = $data['body'];
-        }
-
-        $cutoff  = $olderThanSeconds > 0 ? time() - $olderThanSeconds : null;
-        $removed = 0;
-        $kept    = 0;
-
-        // Bodies nothing points at.
-        foreach (glob($dir . DIRECTORY_SEPARATOR . 'Proxy_*.php') ?: [] as $path) {
-            $file = basename($path);
-
-            if (!preg_match('/^Proxy_[0-9a-f]{8,64}\.php$/', $file)) {
-                continue; // Not a body filename generated here.
-            }
-
-            if (isset($referenced[$file])) {
-                $kept++;
-                continue;
-            }
-
-            if ($cutoff !== null) {
-                $mtime = @filemtime($path);
-
-                if ($mtime !== false && $mtime > $cutoff) {
-                    $kept++;
-                    continue;
-                }
-            }
-
-            // Invalidate before deletion so OPcache can release the shared page.
-            if (function_exists('opcache_invalidate')) {
-                @opcache_invalidate($path, true);
-            }
-
-            if (@unlink($path)) {
-                $removed++;
-            } else {
-                $kept++;
-            }
-        }
-
-        // Remove dangling pointers; they can only trigger regeneration.
-        foreach ($pointers as $pointerPath => $body) {
-            if ($body !== null && is_file($dir . DIRECTORY_SEPARATOR . $body)) {
-                continue;
-            }
-
-            @unlink($pointerPath);
-        }
-
-        if ($removed === 0 && $kept === 0 && $referenced === []) {
-            return ['removed' => 0, 'kept' => 0, 'reason' => 'no proxies recorded in ' . $dir];
-        }
-
-        return ['removed' => $removed, 'kept' => $kept];
+        return self::readHeader($path) !== null;
     }
 
     /**
@@ -848,15 +780,24 @@ class ProxyFactory
     /**
      * Build a file-ready PHP source string for a named proxy class.
      *
+     * The metadata header goes above the class and is excluded from the digest, so
+     * a source-signature change updates the file without minting a new class name.
+     *
      * @param string $proxyClassName  The named class to declare.
      * @param string $parentClass     The target class to extend.
      * @param string $methodsCode     Generated method overrides.
+     * @param string|null $signature  Source `mtime:size`, or null when unavailable.
      * @return string Complete PHP file contents (with <?php).
      */
-    private function buildFileCode(string $proxyClassName, string $parentClass, string $methodsCode): string
-    {
+    private function buildFileCode(
+        string $proxyClassName,
+        string $parentClass,
+        string $methodsCode,
+        ?string $signature = null,
+    ): string {
         // Prefix the fully qualified parent name for global namespace resolution.
         return "<?php\n"
+            . $this->buildHeader($proxyClassName, $parentClass, $signature) . "\n"
             . "class {$proxyClassName} extends \\{$parentClass}\n"
             . "{\n{$methodsCode}\n}\n"
             . "return '{$proxyClassName}';\n";

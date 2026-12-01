@@ -6,42 +6,37 @@ use Azera\AppContext;
 use Azera\Cli\Task;
 
 /**
- * Clear or inspect framework caches.
+ * Clear or report framework caches.
  *
  * Usage:
  *   cache:clear                   Clear all known caches
- *   cache:prune                   Delete superseded generated files
  *   cache:status                  Show cache file information
  *
- * Three caches are managed here:
+ * Managed caches:
  *
  *  - the bootstrap discovery cache (`vendor/azera-bootstrap.php`);
  *  - the Clarity compiled template cache (`sys_get_temp_dir()/clarity`);
  *  - the AOP proxy cache (`sys_get_temp_dir()/azera_aop`, or whatever
  *    `AppContext::setAopCacheDir()` selected).
  *
- * The AOP proxy generator writes CONTENT-ADDRESSED files: a changed proxy lands
- * at a new digest path instead of rewriting the old one. That is deliberate —
- * rewriting a cached file and invalidating it discards the `op_array` every
- * worker shares, and OPcache books that as `wasted_shared_memory` (~1.7 KB per
- * invalidation, measured). The cost of the design is that superseded digests
- * accumulate, which is what `cache:prune` exists to reclaim.
+ * Compiled caches keep one file per template or proxied class and replace it in place.
+ * They do not accumulate files, so `cache:clear` is only needed to reset an untrusted
+ * cache.
  *
- * Clarity does not need either half of that: it keeps one file per template and
- * overwrites it in place, comparing bytes first so an unchanged recompile does
- * not invalidate anything.
+ * AOP proxy headers let warm loads skip generation. Files are rewritten only when their
+ * emitted body changes. Invalidating a file discards its shared OPcache `op_array`
+ * (about 1.7 KB of `wasted_shared_memory` per invalidation in measurements), so the
+ * stable path limits this cost to actual changes.
  *
  * Options:
  *   --only=<target>    Only act on one cache: "bootstrap", "clarity" or "aop"
  *   --path=<dir>       Custom cache directory for the selected target
- *   --older-than=<s>   Skip files modified more recently than <s> seconds
  *
  * Examples:
  *   cache:clear
  *   cache:clear --only=bootstrap
  *   cache:clear --only=clarity --path=/tmp/my-cache
  *   cache:clear --only=aop
- *   cache:prune --older-than=3600
  *   cache:status
  */
 class CacheTask extends Task
@@ -49,7 +44,7 @@ class CacheTask extends Task
     private const BOOTSTRAP_CACHE_NAME = 'azera-bootstrap.php';
 
     /**
-     * Clear all known caches.
+     * Clear the selected caches.
      */
     public function clearAction(): void
     {
@@ -89,7 +84,7 @@ class CacheTask extends Task
     }
 
     /**
-     * Show information about existing cache files.
+     * Report existing cache files.
      */
     public function statusAction(): void
     {
@@ -192,46 +187,15 @@ class CacheTask extends Task
         return $count;
     }
 
-    /**
-     * Delete superseded generated files.
-     *
-     * Only the AOP proxy cache accumulates them: a proxy is regenerated on every
-     * generator or advice change, and rewriting a cached file discards the
-     * `op_array` every worker shares. Clarity does not need this — it keeps one
-     * file per template and overwrites it in place.
-     */
-    public function pruneAction(): void
-    {
-        $only      = $this->option('only');
-        $olderThan = (int) ($this->option('older-than') ?? 0);
-        $pruned    = [];
-
-        if ($only === 'clarity') {
-            // Clarity keeps one file per template, so a changed template
-            // overwrites its file instead of leaving a superseded body behind.
-            // There is nothing for this command to collect.
-            $pruned[] = 'Nothing to prune for clarity: a template has exactly one cache file.';
-        }
-
-        if ($only === null || $only === 'aop') {
-            $pruned[] = $this->pruneAopCache($olderThan);
-        }
-
-        foreach ($pruned as $line) {
-            $this->success($line);
-        }
-    }
-
     // -------------------------------------------------------------------------
     //  AOP proxy cache
     // -------------------------------------------------------------------------
 
     /**
-     * The directory the AOP proxy generator writes to.
+     * Return the AOP proxy cache directory, or null when unavailable.
      *
-     * Read from the shared context so the CLI prunes exactly what the application
-     * writes — including a custom `setAopCacheDir()`. Returns null when the
-     * context is configured for `eval()` (no files to manage).
+     * Use the shared context's configured path so the CLI targets the application's
+     * cache, including a custom `setAopCacheDir()` path.
      */
     private function getAopCacheDir(): ?string
     {
@@ -244,9 +208,7 @@ class CacheTask extends Task
         try {
             return AppContext::instance()->aopCacheDir();
         } catch (\Throwable) {
-            // A context that predates the accessor, or one that cannot boot: fall
-            // back to the documented default so `status` still reports something
-            // useful rather than failing the whole command.
+            // If the context cannot provide the path, use the documented default.
             $default = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'azera_aop';
 
             return is_dir($default) ? $default : null;
@@ -254,16 +216,10 @@ class CacheTask extends Task
     }
 
     /**
-     * Delete every generated proxy file in the directory.
+     * Delete generated proxies and leftover metadata from the cache directory.
      *
-     * Deliberately unconditional: this is the escape hatch for a directory whose
-     * contents cannot be trusted (a hand-built directory, a cache written by a
-     * generator this version does not recognise, a pointer set so corrupt that
-     * pruning refuses to judge it). It is safe only because the CALLER decided to
-     * wipe the cache — proxies are regenerated on the next instantiation, and this
-     * command names the directory it acts on.
-     *
-     * Prune is the narrow, pointer-aware counterpart; this is the blunt one.
+     * This is a full reset, not incremental cleanup. Use it for an untrusted or
+     * outdated cache; proxies regenerate on their next instantiation.
      */
     private function clearAopCache(): int
     {
@@ -276,8 +232,7 @@ class CacheTask extends Task
         $count = 0;
 
         foreach (glob($dir . DIRECTORY_SEPARATOR . 'Proxy_*.php') ?: [] as $file) {
-            // Invalidate first so OPcache releases the shared page with the file
-            // still resolvable; a plain unlink leaves it until the next restart.
+            // Invalidate before unlinking so OPcache can release the shared bytecode.
             if (function_exists('opcache_invalidate')) {
                 @opcache_invalidate($file, true);
             }
@@ -287,8 +242,7 @@ class CacheTask extends Task
             }
         }
 
-        // Pointers, manifests from older versions, and stray temp files from an
-        // interrupted write are all dead once the proxies are gone.
+        // Remove pointer files, manifests, and temporary files left by earlier layouts.
         foreach (glob($dir . DIRECTORY_SEPARATOR . '{Proxy_*.ptr,manifest_*,azera_aop_*}', GLOB_BRACE) ?: [] as $tmp) {
             @unlink($tmp);
         }
@@ -301,74 +255,7 @@ class CacheTask extends Task
     }
 
     /**
-     * Remove generated bodies that no pointer in the directory names.
-     *
-     * Every generator-version bump and every change to a class's advice set leaves
-     * the previous body behind, and once a worker has loaded one it also holds a
-     * permanent OPcache entry. Deleting it (with invalidation) is the only way to
-     * reclaim that shared memory short of restarting the pool.
-     *
-     * "Live" is read from the pointer files on disk, so this works from a cold CLI
-     * that booted no services and registered no interceptors — the previous
-     * implementation needed the caller to supply every proxied class, which a
-     * maintenance command cannot do.
-     */
-    private function pruneAopCache(int $olderThan): string
-    {
-        $dir = $this->getAopCacheDir();
-
-        if ($dir === null || !is_dir($dir)) {
-            return 'No AOP proxy cache directory found.';
-        }
-
-        $factory = $this->aopFactory($dir);
-
-        if ($factory === null) {
-            return 'AOP is not installed; nothing to prune.';
-        }
-
-        $result = $factory->prune($olderThan);
-
-        if (isset($result['reason'])) {
-            return "Skipped AOP proxy pruning: {$result['reason']}.";
-        }
-
-        return sprintf(
-            'Pruned %d superseded AOP proxy file(s); kept %d still in use.',
-            $result['removed'],
-            $result['kept'],
-        );
-    }
-
-    /**
-     * A factory pointed at the directory.
-     *
-     * Pruning and staleness reporting need no interceptor map: "live" is read from
-     * the pointer files on disk, and a pointer's path is derived from the directory
-     * alone, so a cold CLI that registered nothing prunes exactly what a warm worker
-     * wrote. Registering the map here would buy nothing and would invoke the
-     * application's lazy interceptor factories — a maintenance command must not open
-     * a database connection to delete a file.
-     */
-    private function aopFactory(string $dir): ?\Azera\Aop\ProxyFactory
-    {
-        if (!class_exists(\Azera\Aop\ProxyFactory::class)) {
-            return null;
-        }
-
-        $factory = new \Azera\Aop\ProxyFactory();
-        $factory->setCacheDir($dir);
-
-        return $factory;
-    }
-
-    /**
-     * Report the AOP proxy cache: how many generated bodies exist and how many are
-     * unreferenced.
-     *
-     * "Unreferenced" is counted the way the loader decides it — a body no pointer in
-     * the directory names. The pointer set is read from disk, so this is correct even
-     * from a cold CLI that registered no services.
+     * Report proxy file count and total size; one file represents one proxied class.
      */
     private function printAopStatus(): void
     {
@@ -403,50 +290,38 @@ class CacheTask extends Task
 
         $this->writeln("  {$label}  " . count($files) . " proxy file(s), {$sizeStr}, in {$dir}");
 
-        $stale = $this->countStaleProxies($dir, $files);
+        $legacy = $this->countLegacyProxies($files);
 
-        if ($stale > 0) {
+        if ($legacy > 0) {
             $this->writeln("  {$label}  " . $this->style(
-                "{$stale} unreferenced — run `cache:prune --only=aop`",
+                "{$legacy} written by an earlier release — `cache:clear --only=aop` removes them",
                 'yellow',
             ));
-        } else {
-            $this->writeln("  {$label}  " . $this->style('all current', 'gray'));
         }
     }
 
     /**
-     * Count bodies no pointer in the directory names.
+     * Count proxy files this generator cannot read.
      *
-     * Same rule as {@see \Azera\Aop\ProxyFactory::prune()}: the pointer files ARE the
-     * answer, so a body is unreferenced when nothing on disk points at it. No class
-     * list and no reflection — which is what makes the count trustworthy from a CLI
-     * that booted nothing.
+     * These legacy files should be removed with `cache:clear --only=aop`.
      *
      * @param list<string> $files
      */
-    private function countStaleProxies(string $dir, array $files): int
+    private function countLegacyProxies(array $files): int
     {
-        $referenced = [];
-
-        foreach (glob($dir . DIRECTORY_SEPARATOR . 'Proxy_*.ptr') ?: [] as $pointerPath) {
-            $raw  = @file_get_contents($pointerPath);
-            $data = is_string($raw) && $raw !== '' ? @json_decode($raw, true) : null;
-
-            if (is_array($data) && is_string($data['body'] ?? null)) {
-                $referenced[$data['body']] = true;
-            }
+        if (!class_exists(\Azera\Aop\ProxyFactory::class)) {
+            return 0;
         }
 
-        $stale = 0;
+        $legacy = 0;
 
         foreach ($files as $file) {
-            if (!isset($referenced[basename($file)])) {
-                $stale++;
+            if (!\Azera\Aop\ProxyFactory::isCurrentProxyFile($file)) {
+                $legacy++;
             }
         }
 
-        return $stale;
+        return $legacy;
     }
 
     private function printClarityStatus(): void
@@ -485,7 +360,7 @@ class CacheTask extends Task
             ? round($bytes / 1024 / 1024, 1) . ' MB'
             : ($bytes > 1024 ? round($bytes / 1024, 1) . ' KB' : $bytes . ' bytes');
 
-        // One file per template, so the file count IS the template count.
+        // One cache file represents one template.
         $this->writeln("  {$label}  {$count} compiled template(s), {$sizeStr}");
     }
 }

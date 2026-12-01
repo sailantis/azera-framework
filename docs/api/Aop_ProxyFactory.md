@@ -8,8 +8,8 @@ A proxy extends the target and is the service instance. Overridden methods
 delegate to `parent::method()`; unadvised methods remain inherited.
 
 `buildProxyClass()` memoizes by namespace and target class before reflection,
-then checks for a loaded class before file I/O. Disk caching uses content-addressed
-bodies and per-class pointers; a matching source signature skips generation.
+then checks for a loaded class before file I/O. Disk caching keeps one file per
+class whose metadata header lets a warm load skip generation.
 Deterministic class names allow OPcache reuse (see `loadCachedProxyClass()`).
 
 With no interceptors registered, no proxy is built. An unadvised class
@@ -18,7 +18,7 @@ reflection scan and returns the raw target.
 
 ## Public methods
 
-### register() · <small>[🗎](../../src/Aop/ProxyFactory.php#L66)</small>
+### register() · <small>[🗎](../../src/Aop/ProxyFactory.php#L86)</small>
 
 `public function register(string $adviceClass, Azera\Aop\InterceptorInterface $interceptor): void`
 
@@ -41,14 +41,14 @@ resolve their precomposed chains without holding a factory reference.
 
 ---
 
-### namespaceFor() · <small>[🗎](../../src/Aop/ProxyFactory.php#L87)</small>
+### namespaceFor() · <small>[🗎](../../src/Aop/ProxyFactory.php#L107)</small>
 
 `public static function namespaceFor(string|null $dir): string`
 
 The namespace a factory publishing from `$dir` will use.
 
 Static and single-sourced: the namespace is baked into generated source and
-keys the pointer files, so a caller reasoning about a directory it has no
+keys the proxy files, so a caller reasoning about a directory it has no
 factory for (a maintenance command) must derive exactly the same string.
 Normalisation lives here, not in each caller.
 
@@ -65,7 +65,7 @@ Normalisation lives here, not in each caller.
 
 ---
 
-### namespace() · <small>[🗎](../../src/Aop/ProxyFactory.php#L99)</small>
+### namespace() · <small>[🗎](../../src/Aop/ProxyFactory.php#L119)</small>
 
 `public function namespace(): string`
 
@@ -82,7 +82,7 @@ sane, and so `setCacheDir()` can move a factory to its final namespace.
 
 ---
 
-### setCacheDir() · <small>[🗎](../../src/Aop/ProxyFactory.php#L112)</small>
+### setCacheDir() · <small>[🗎](../../src/Aop/ProxyFactory.php#L132)</small>
 
 `public function setCacheDir(string|null $dir): void`
 
@@ -104,7 +104,7 @@ allowing OPcache to cache them. When null (default), `eval()` is used.
 
 ---
 
-### getCacheDir() · <small>[🗎](../../src/Aop/ProxyFactory.php#L125)</small>
+### getCacheDir() · <small>[🗎](../../src/Aop/ProxyFactory.php#L145)</small>
 
 `public function getCacheDir(): string|null`
 
@@ -115,7 +115,7 @@ allowing OPcache to cache them. When null (default), `eval()` is used.
 
 ---
 
-### hasInterceptors() · <small>[🗎](../../src/Aop/ProxyFactory.php#L130)</small>
+### hasInterceptors() · <small>[🗎](../../src/Aop/ProxyFactory.php#L150)</small>
 
 `public function hasInterceptors(): bool`
 
@@ -126,34 +126,14 @@ allowing OPcache to cache them. When null (default), `eval()` is used.
 
 ---
 
-### proxyPath() · <small>[🗎](../../src/Aop/ProxyFactory.php#L141)</small>
+### proxyPath() · <small>[🗎](../../src/Aop/ProxyFactory.php#L161)</small>
 
 `public function proxyPath(ReflectionClass $ref): string|null`
 
-Return the proxy file path, or null when disk caching is disabled or no
-methods are advised. Used by tooling to locate or warm the exact cache file.
+Return the proxy file path, or null when disk caching is disabled.
 
-**Parameters**
-
-| Name | Type | Default | Description |
-|---|---|---|---|
-| `$ref` | ReflectionClass | - |  |
-
-**Return value**
-
-- Type: `string`|`null`
-- Description: Absolute path, or null.
-
-
----
-
-### pointerFileFor() · <small>[🗎](../../src/Aop/ProxyFactory.php#L162)</small>
-
-`public function pointerFileFor(ReflectionClass $ref): string|null`
-
-Return the target class's pointer file, or null without a cache directory.
-
-Each class keeps one pointer until `self::prune()` removes it.
+The path depends on the namespace and target class only, so tooling can
+locate or warm the exact cache file without generating anything.
 
 **Parameters**
 
@@ -168,7 +148,7 @@ Each class keeps one pointer until `self::prune()` removes it.
 
 ---
 
-### buildProxyClass() · <small>[🗎](../../src/Aop/ProxyFactory.php#L175)</small>
+### buildProxyClass() · <small>[🗎](../../src/Aop/ProxyFactory.php#L174)</small>
 
 `public function buildProxyClass(ReflectionClass $ref): string|null`
 
@@ -190,30 +170,31 @@ an anonymous class.
 
 ---
 
-### prune() · <small>[🗎](../../src/Aop/ProxyFactory.php#L525)</small>
+### isCurrentProxyFile() · <small>[🗎](../../src/Aop/ProxyFactory.php#L532)</small>
 
-`public function prune(int $olderThanSeconds = 0): array`
+`public static function isCurrentProxyFile(string $path): bool`
 
-Remove unreferenced proxy bodies and dangling pointers.
+Return whether a proxy file carries a header this generator can read.
 
-All pointers in the directory define the live set, so pruning works from a
-cold CLI and across applications. Only `Proxy_<hex>.php` files are candidates;
-invalidate OPcache before deleting bodies. Keep uncertain files.
+A file without one was written by an earlier layout and will be replaced in
+place the next time its class is proxied; nothing reads it. Exposed so
+`cache:status` counts those leftovers from a cold CLI, without reimplementing
+the header format or needing a class list.
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `$olderThanSeconds` | int | `0` | Skip files modified more recently than this. |
+| `$path` | string | - |  |
 
 **Return value**
 
-- Type: `array`
+- Type: `bool`
 
 
 ---
 
-### getInterceptor() · <small>[🗎](../../src/Aop/ProxyFactory.php#L1070)</small>
+### getInterceptor() · <small>[🗎](../../src/Aop/ProxyFactory.php#L1011)</small>
 
 `public function getInterceptor(string $adviceClass): Azera\Aop\InterceptorInterface`
 

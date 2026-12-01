@@ -2,42 +2,37 @@
 
 **Full name:** [Azera\Cli\Tasks\CacheTask](../../src/Cli/Tasks/CacheTask.php)
 
-Clear or inspect framework caches.
+Clear or report framework caches.
 
 Usage:
   cache:clear                   Clear all known caches
-  cache:prune                   Delete superseded generated files
   cache:status                  Show cache file information
 
-Three caches are managed here:
+Managed caches:
 
  - the bootstrap discovery cache (`vendor/azera-bootstrap.php`);
  - the Clarity compiled template cache (`sys_get_temp_dir()/clarity`);
  - the AOP proxy cache (`sys_get_temp_dir()/azera_aop`, or whatever
    `AppContext::setAopCacheDir()` selected).
 
-The AOP proxy generator writes CONTENT-ADDRESSED files: a changed proxy lands
-at a new digest path instead of rewriting the old one. That is deliberate —
-rewriting a cached file and invalidating it discards the `op_array` every
-worker shares, and OPcache books that as `wasted_shared_memory` (~1.7 KB per
-invalidation, measured). The cost of the design is that superseded digests
-accumulate, which is what `cache:prune` exists to reclaim.
+Compiled caches keep one file per template or proxied class and replace it in place.
+They do not accumulate files, so `cache:clear` is only needed to reset an untrusted
+cache.
 
-Clarity does not need either half of that: it keeps one file per template and
-overwrites it in place, comparing bytes first so an unchanged recompile does
-not invalidate anything.
+AOP proxy headers let warm loads skip generation. Files are rewritten only when their
+emitted body changes. Invalidating a file discards its shared OPcache `op_array`
+(about 1.7 KB of `wasted_shared_memory` per invalidation in measurements), so the
+stable path limits this cost to actual changes.
 
 Options:
   --only=<target>    Only act on one cache: "bootstrap", "clarity" or "aop"
   --path=<dir>       Custom cache directory for the selected target
-  --older-than=<s>   Skip files modified more recently than <s> seconds
 
 Examples:
   cache:clear
   cache:clear --only=bootstrap
   cache:clear --only=clarity --path=/tmp/my-cache
   cache:clear --only=aop
-  cache:prune --older-than=3600
   cache:status
 
 ## Public Properties
@@ -47,11 +42,11 @@ Examples:
 
 ## Public methods
 
-### clearAction() · <small>[🗎](../../src/Cli/Tasks/CacheTask.php#L54)</small>
+### clearAction() · <small>[🗎](../../src/Cli/Tasks/CacheTask.php#L49)</small>
 
 `public function clearAction(): void`
 
-Clear all known caches.
+Clear the selected caches.
 
 **Return value**
 
@@ -60,29 +55,11 @@ Clear all known caches.
 
 ---
 
-### statusAction() · <small>[🗎](../../src/Cli/Tasks/CacheTask.php#L94)</small>
+### statusAction() · <small>[🗎](../../src/Cli/Tasks/CacheTask.php#L89)</small>
 
 `public function statusAction(): void`
 
-Show information about existing cache files.
-
-**Return value**
-
-- Type: `void`
-
-
----
-
-### pruneAction() · <small>[🗎](../../src/Cli/Tasks/CacheTask.php#L203)</small>
-
-`public function pruneAction(): void`
-
-Delete superseded generated files.
-
-Only the AOP proxy cache accumulates them: a proxy is regenerated on every
-generator or advice change, and rewriting a cached file discards the
-`op_array` every worker shares. Clarity does not need this — it keeps one
-file per template and overwrites it in place.
+Report existing cache files.
 
 **Return value**
 

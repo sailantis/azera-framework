@@ -1,15 +1,15 @@
-# AOP — Aspect-Oriented Programming
+# AOP (Aspect-Oriented Programming)
 
-Cross-cutting concerns (transactions, caching, retry, logging) applied declaratively via PHP 8 attributes.
+Apply cross-cutting concerns such as transactions, caching, retries, and logging through PHP 8 attributes.
 
 ## The model
 
-One invocation object, one interceptor contract, one chain implementation.
+The implementation has one invocation object, interceptor contract, and chain:
 
 1. **`Azera\Aop\Invocation`** — the single context object passed to every interceptor.
 2. **`Azera\Aop\InterceptorInterface`** — `intercept(Invocation $invocation, callable $next): mixed`.
 3. **`Azera\Aop\Pipeline`** — precomposes the chain once, in the constructor.
-4. **`Azera\Aop\ProxyFactory`** — a code generator. It reads advice attributes once, emits a subclass whose overrides build one `Invocation` and run a precomposed `Pipeline`. There is no second engine and no per-call reflection.
+4. **`Azera\Aop\ProxyFactory`** — reads advice attributes once and generates a subclass. Its overrides create an `Invocation` and run a precomposed `Pipeline`.
 
 ```
 attributes ──reflection, once──► generated class (one Invocation per call)
@@ -17,7 +17,7 @@ attributes ──reflection, once──► generated class (one Invocation per c
                                       └─► AopRuntime::plan() memoizes the Pipeline per (class, method)
 ```
 
-Reflection is a **build-time** cost of the transparent layer, not a runtime cost of interception. Nothing in the hot path reflects.
+The transparent layer uses reflection during proxy generation, not during intercepted calls.
 
 > **Upgrading from ≤ 0.6?** See [UPGRADING.md](UPGRADING.md) — the `intercept()` signature changed and `PipelineHandler` was removed. `Pipeline::through()` is deprecated but still works.
 
@@ -32,19 +32,19 @@ interface InterceptorInterface
 }
 ```
 
-`$next` is a precomposed frame. Calling it runs the next interceptor, or the wrapped callable at the innermost frame.
+`$next` runs the next interceptor or, at the innermost frame, the wrapped callable.
 
 `Invocation` carries everything an interceptor can observe:
 
 | Member | Type | Meaning |
 | --- | --- | --- |
-| `target` | `object\|string\|null` | the proxied instance (transparent). On an explicit `Pipeline::call()` it is the callable object when the callable *is* an object (`Closure`, invokable), otherwise `null` — string and array callables are not objects |
-| `method` | `?string` | the method name (transparent) or `null` (explicit `Pipeline::call()`) |
-| `identity` | `string` | stable label: `Class::method`, `file:line` for closures, or a caller-supplied label |
-| `args` | `array` | arguments; **reference elements stay references** across the chain |
-| `parameterNames` | `list<string>` | parameter names baked by the proxy; empty for explicit calls |
-| `attributes` | `array<string,mixed>` | scratch space shared by all interceptors for this call |
-| `advice(class-string)` | `?Advice` | the advice baked in for this call, or `null` |
+| `target` | `object\|string\|null` | the proxied instance; on explicit calls, the callable if it is an object, otherwise `null` |
+| `method` | `?string` | the proxied method name, or `null` for explicit calls |
+| `identity` | `string` | stable label: `Class::method`, `file:line` for closures, or a supplied label |
+| `args` | `array` | arguments; reference elements remain references across the chain |
+| `parameterNames` | `list<string>` | proxy-provided parameter names; empty for explicit calls |
+| `attributes` | `array<string,mixed>` | per-call state shared by interceptors |
+| `advice(class-string)` | `?Advice` | advice configured for this call, or `null` |
 
 A typical interceptor:
 
@@ -66,16 +66,16 @@ final class Timed implements InterceptorInterface
 
 ### Argument references
 
-`$invocation->args` holds references when the caller passed them. Reference elements survive the chain in both entry points:
+Reference arguments survive the chain in both entry points:
 
-- **Transparent (proxy):** the generated override builds `args` as `[&$target, $n]`; the chain's terminal frame invokes `parent::method(...)` through a by-reference variadic closure, so a `function f(array &$x)` parameter sees the caller's array.
-- **Explicit (`Pipeline::call`):** pass references in `$args` (`[&$x]`) and they survive to the wrapped callable.
+- **Transparent (proxy):** generated overrides retain reference arguments, and the terminal frame calls `parent::method(...)` through a by-reference variadic closure.
+- **Explicit (`Pipeline::call`):** pass references in `$args` (for example, `[&$x]`) to preserve them for the callable.
 
-`$invocation->args` may be reassigned (`$invocation->args = [...]`) or mutated in place; both are visible to downstream interceptors and to the wrapped callable. Reassigning `args` builds a new array — element references are preserved only if you carry them over, exactly as with plain PHP arrays.
+Interceptors may mutate or replace `$invocation->args`; downstream interceptors and the callable see the changes. Replacing the array preserves references only if they are carried into the new array.
 
 ## Advice beats constructor defaults
 
-Interceptors ship with constructor defaults so they can be used without attributes. When an advice attribute is present on the method, the attribute's values win:
+Interceptors can define constructor defaults for calls without attributes. On proxied methods, configured advice values take precedence:
 
 ```php
 new RetryInterceptor(defaultTimes: 5);   // constructor default, explicit calls use this
@@ -84,7 +84,7 @@ new RetryInterceptor(defaultTimes: 5);   // constructor default, explicit calls 
 public function flaky(): void { ... }
 ```
 
-An interceptor that requires configuration and has no meaningful default (the `sailantis/azera-aop` package) throws a `LogicException` naming the missing advice instead of silently doing nothing.
+If an interceptor requires advice and has no meaningful default, the `sailantis/azera-aop` package throws a `LogicException` naming the missing advice.
 
 ## Explicit AOP (Pipeline)
 
@@ -102,21 +102,21 @@ $result = Pipeline::wrap([new RetryInterceptor(defaultTimes: 3)], fn() => $servi
 `Pipeline::call(callable $callable, array $args = [], ?string $identity = null, array $advice = []): mixed`
 
 - `$args` is passed to the callable spread as arguments. Reference elements survive.
-- `$identity` overrides the identity string. If omitted, closures are named by `file:line` (one reflection per call — pass `identity:` to skip it); a callable with no reflection story (string, array callable) is named directly.
+- `$identity` overrides the identity. Without it, closures use `file:line` (one reflection per call; pass `identity:` to avoid reflection), while string and array callables use their callable value.
 - `$advice` passes an advice map (`[Transactional::class => new Transactional(...)]`) for interceptors that read advice.
 
 ### Attribute configuration on the explicit path
 
-The explicit path has no method to read attributes from, so nothing is picked up automatically. Everything must be passed explicitly:
+The explicit path has no method from which to read attributes, so pass advice explicitly:
 
-- `#[Transactional('analytics')]` on a method does nothing here — pass the advice map: `advice: [Transactional::class => new Transactional('analytics')]`. Without it, the interceptor's `defaultRole` constructor argument (`write`) applies.
-- `#[Cache(key: 'user_{id}')]`: there are no `parameterNames`, so `{id}` is filled from **string keys** in `$args`. Two consequences: (a) positional args can't supply the name, and the interceptor raises a `LogicException` naming the unresolved placeholder — it never silently shares one cache entry across different arguments; (b) those string keys are also spread into the callable as PHP named arguments, so they must match its parameter names exactly. `['id' => 42]` works for `function (int $id)`; anything else misbinds or throws. Omitting `key` avoids all of it — the key is then one digest of `$identity`, the method and the args.
-- Advice passed via `advice:` goes through the very same code as the proxy path (`$invocation->advice(...)`), so the key interpolation is identical; the only difference is where the parameter names come from. On the explicit path, named args are the only source.
+- `#[Transactional('analytics')]` is not read. Pass `advice: [Transactional::class => new Transactional('analytics')]`; otherwise the interceptor uses its `defaultRole` (default: `write`).
+- For `#[Cache(key: 'user_{id}')]`, `{id}` is resolved from **string keys** in `$args` because explicit calls have no `parameterNames`. Positional arguments cannot provide the name, and unresolved placeholders raise a `LogicException`. String keys are also spread as PHP named arguments and must match the callable's parameter names (for example, `['id' => 42]` for `function (int $id)`). Without `key`, the cache key is a digest of `$identity`, method, and arguments.
+- Advice passed through `advice:` uses the same interpolation as proxy calls; named arguments are the only parameter-name source on the explicit path.
 
 ### Transactional, explicitly
 
-There is nothing special about transactions on the explicit path — same interceptor, same
-`begin/commit/rollback` handling, including savepoint nesting and the failed-COMMIT path.
+Transactions use the same interceptor on the explicit path, including savepoint nesting and
+failed-COMMIT handling.
 
 ```php
 use Azera\Aop\Pipeline;
@@ -143,23 +143,19 @@ $billing->call(
 );
 ```
 
-Two things behave exactly as they do through the proxy:
+The explicit path has the same behavior as the proxy:
 
-- **Nested calls use savepoints.** An outer advised call that invokes another advised call
-  on the same connection opens `begin(true)`, so the inner one is a savepoint; an inner
-  failure rolls back only the savepoint and the outer work still commits.
-- **A failed COMMIT surfaces its own error** (deferred constraint, deadlock at commit) and
-  the connection's nesting counter is reconciled with the driver, so no transaction is left
-  dangling and no `"There is no active transaction"` replaces the real cause.
+- **Nested calls use savepoints.** An advised call nested on the same connection uses
+  `begin(true)`; an inner failure rolls back to the savepoint, allowing the outer call to commit.
+- **A failed COMMIT surfaces its own error.** The nesting counter is reconciled with the
+  driver so a secondary `"There is no active transaction"` error does not mask the cause.
 
-The only difference from the proxy path is where the connection role comes from: the
-attribute cannot be read without a method, so either pass `defaultRole:` to the
-constructor (applies to every call through that pipeline) or pass an `advice:` map per
-call. A role that is not configured still fails loudly with the list of configured roles
-rather than silently falling back to the default connection.
+The connection role must come from the interceptor's `defaultRole:` or a per-call `advice:`
+map because explicit calls have no method attributes. An unconfigured role raises an error
+listing the configured roles; it does not fall back to the default connection.
 
-Passing `advice:` per call allocates one `Transactional` instance each time; for a hot
-path, give the pipeline its own interceptor (the `$billing` above) and pass no advice.
+Passing `advice:` allocates a `Transactional` instance per call. For hot paths, configure
+the role on the pipeline's interceptor instead.
 
 ## Transparent AOP (proxy generation)
 
@@ -170,24 +166,24 @@ path, give the pipeline its own interceptor (the `$billing` above) and pass no a
 3. Register the matching interceptors (`AppContext::registerInterceptor`).
 4. Register the service by class-string so `AppContext::build()` proxies it.
 
-`build()` checks in-process memos and the class pointer first. On a miss, it reads advice
-arguments and generates a subclass overriding only advised methods. The proxy is written
-under a content-addressed name, or created with `eval()` when disk caching is disabled.
+`build()` checks in-process memos and the proxy file header. On a miss, it reads advice
+arguments and generates a subclass that overrides advised methods only. Proxies use one
+file per class, or `eval()` when disk caching is disabled.
 
-Each override gets its memoized plan from `AopRuntime`, creates an `Invocation`, and calls
-the pipeline. The runtime constructs advice from arguments embedded in the proxy; it does
-not reflect on attributes. The terminal calls `parent::method(...)` through a per-call
+Each override gets a memoized plan from `AopRuntime`, creates an `Invocation`, and calls
+the pipeline. Advice is constructed from arguments embedded in the proxy; attributes are
+not reflected at runtime. The terminal calls `parent::method(...)` through a per-call
 by-reference variadic closure.
 
-Proxies declare no properties, so clones call methods on themselves, instances remain
-serializable, and target properties cannot collide. The embedded namespace derives from
-the cache directory, keeping interceptor maps separate across factories and stable across
-processes.
+Proxies declare no properties, so instances can be cloned and serialized without
+colliding with target properties. The namespace derives from the cache directory, keeping
+interceptor maps separate across factories and stable across processes.
 
 With disk caching (the `AppContext` default), proxies use the named class
-`AzeraAopProxy_<Class>_<digest>`, based on the target, emitted body, and generator version.
-Files are atomic and reusable by OPcache. `setAopCacheDir(null)` uses anonymous `eval()`
-classes without disk caching.
+`AzeraAopProxy_<Class>_<digest>`, derived from the target, emitted body, and generator
+version. The digest is in the class name, not the filename: changed bodies get a new class
+and replace the file in place. Atomic writes are reusable by OPcache.
+`setAopCacheDir(null)` uses anonymous `eval()` classes without disk caching.
 
 #### Advice arguments are generated
 
@@ -203,7 +199,7 @@ $__plan = \Azera\Aop\AopRuntime::plan(
 );
 ```
 
-Attribute changes alter the generated body and digest. Already-loaded classes retain
+Attribute changes alter the generated body and digest; already-loaded classes retain
 their metadata.
 
 Named and positional forms are preserved. Values must be stable PHP literals: scalars,
@@ -213,25 +209,39 @@ arrays, enum cases, class constants, or `null`. Object arguments are rejected be
 #### Writes and OPcache
 
 Atomic writes are backdated past `opcache.file_update_protection` for immediate caching.
-Changed bodies get new digest paths; only a mismatched file is replaced and invalidated.
-Reuse checks `is_file()`. Cache directories use mode `0700`; group/world-writable ones are
-rejected.
+Each class has one file, replaced only when its body changes. Unchanged bodies keep their
+mtime so OPcache can reuse the bytecode. Cache directories use mode `0700`; group/world-
+writable directories are rejected.
 
-#### The pointer file
+#### One file per class, with a metadata header
 
-Each class has a `Proxy_<key>.ptr` recording its current body, advice map, and source
-signature (`mtime:size`). The signature is a reuse hint, not a key. Missing or invalid
-pointers trigger regeneration; pointers also identify live bodies for pruning.
+Each proxied class has a `Proxy_<key>.php` file, where the key is `xxh3(namespace, class)`.
+The file begins with a comment header:
 
-#### Writes are content-addressed; timestamps are only a hint
+```php
+<?php
+/*azera-aop:{"v":8,"proxy":"AzeraAopProxy_App_OrderService_9a1c…","class":"App\\OrderService","map":"Azera\\Aop\\Cache","sig":"1733238…:8412"}*/
+class AzeraAopProxy_App_OrderService_9a1c… extends \App\OrderService
+```
 
-A body filename is `xxh3(GENERATOR_VERSION, class, emitted body)`. A worker with stale
-metadata keeps its digest; a fresh process derives a new one. Classes without a usable
-source signature (traits, internal, or `eval`'d classes) always regenerate.
+`sig` records the source file's `mtime:size`; `map` lists registered advice classes.
+They are reuse hints, not keys, and mismatches trigger regeneration. The header can be
+read without loading the class, allowing stale proxies to be replaced before requiring
+their parent class.
+
+The stable path avoids duplicate files: unchanged proxies are not rewritten, and changed
+ones replace the existing file. Since the class name hashes the emitted body, changed
+bodies use a new class rather than redeclaring one.
+
+#### Writes are one file per class; timestamps are only a hint
+
+Workers with stale metadata keep their loaded class name; fresh processes derive a new
+one, and the first process to notice replaces the file. Classes without a usable source
+signature (traits, internal, or `eval`'d classes) always regenerate.
 
 #### What a deploy must do
 
-Source changes are visible only to processes that have not memoised the previous version:
+Source changes are visible only to processes that have not memoized the previous version:
 
 | Memo | Scope | Cleared by |
 | --- | --- | --- |
@@ -240,11 +250,11 @@ Source changes are visible only to processes that have not memoised the previous
 | `AopRuntime::$plans` | process | `clearPlans()` (`registerInterceptor()` calls it) |
 | Loaded bytecode | OPcache | `opcache_reset()` / reload when timestamp validation is disabled |
 
-The first two checks precede reflection: ~3 µs for two lookups versus ~140 µs for scanning,
-generation, and hashing in the measured setup.
+The first two checks precede reflection. In the measured setup, they take about 3 µs,
+compared with about 140 µs for scanning, generation, and hashing.
 
-Attribute edits generate a new proxy and plan, but existing services retain their plan.
-Replace workers after advice changes. Method-body edits take effect on the next load
+Attribute edits generate a new proxy and plan, but existing services retain their plan;
+replace workers after advice changes. Method-body edits take effect on the next load
 through `parent::method(...)`:
 
 ```bash
@@ -253,26 +263,28 @@ systemctl restart php8.5-fpm    # new workers construct from the new proxy files
 php -r 'opcache_reset();'       # or drop opcache.validate_timestamps=0 reloads
 ```
 
-#### Reclaiming superseded files
+#### Reclaiming space
 
-Inspect or remove superseded bodies and OPcache entries:
+Normal use does not leave obsolete proxy files because each class has one file that is
+replaced in place. Use `cache:clear --only=aop` to recover from an untrusted cache:
 
 ```bash
-php azera cache:status                   # counts bodies no pointer names
-php azera cache:prune --only=aop         # delete them
-php azera cache:prune --older-than=3600  # keep files newer than an hour
-php azera cache:clear --only=aop         # wipe the directory unconditionally
+php azera cache:status             # file count, size, and any files from an earlier release
+php azera cache:clear --only=aop   # wipe the directory; proxies regenerate on demand
 ```
 
-**Pruning follows pointer files**, removing unreferenced bodies and dangling pointers.
-It works from a cold CLI and leaves non-`Proxy_<hex>.php` files untouched. Use
-`cache:clear --only=aop` to remove everything, including files for deleted classes.
+Clear the cache after upgrading from before 0.7. Those versions named proxy files after
+the emitted body (`Proxy_<digest>.php`), leaving obsolete files at old paths. This
+generator cannot read or replace them; `status` reports their count. Clearing also removes
+manifests and temporary files from interrupted writes. Current proxies are rebuilt on
+first use, at the same cost as a cold start.
 
-By default, proxies are stored under `<temp>/azera_aop` — one directory for the whole
-host, like PHP's own session files. Two applications sharing it is safe: bodies are
-content-addressed and each pointer records the interceptor map and source signature, so
-a process that meets another application's pointer regenerates instead of serving the
-wrong advice. Pass `setAopCacheDir()` if you would rather keep a deployment separate.
+By default, proxies are stored in the host-wide `<temp>/azera_aop` directory. Applications
+with different proxied classes can share it because files are keyed by namespace and
+class. Deployments of the same code with different advice for a class share a file path
+and replace its contents when rebuilding. This remains correct because the class name
+includes the emitted-body digest and the header is revalidated. Use `setAopCacheDir()` to
+isolate deployments.
 
 ### Enabling AOP
 
@@ -361,11 +373,19 @@ public function transfer(int $from, int $to, float $amount): void { ... }
 public function recordEvent(Event $e): void { ... }
 ```
 
-A failed `COMMIT` surfaces its own error; the interceptor does not issue a redundant rollback that would mask it as *"There is no active transaction"*, and the connection's nesting counter is reconciled with the driver.
+A failed `COMMIT` surfaces its original error. The interceptor avoids a redundant rollback
+that could mask it and reconciles the connection's nesting counter with the driver.
 
-**Match the connection to the write path.** If a model redirects its writes (`Model::setDefaultWriteRole()` or `#[Connection]`), the advice must name the same role or the transaction will not cover them. `TransactionalInterceptor` can detect a connection left open on another role at runtime (`detectLeakedConnections: true`). The check runs **before** `COMMIT` and rolls the whole unit of work back when it fires, so a retry outside it cannot replay already-committed writes. Connections that were already inside a transaction before the advised method ran (an outer unit of work on another role) are not reported.
+The advice must use the same connection role as the write path. If a model redirects
+writes (`Model::setDefaultWriteRole()` or `#[Connection]`), a mismatched role leaves those
+writes outside the transaction. Set `detectLeakedConnections: true` to detect connections
+left open on other roles. Detection runs before `COMMIT` and rolls back the unit of work,
+so a retry cannot replay already-committed writes. Connections already in a transaction
+before the advised method are not reported.
 
-**Role resolution.** A role named on the attribute must be configured, or the interceptor throws rather than silently writing to the wrong database. An unnamed role is the interceptor's default intent (`defaultRole: 'write'`), and falls back to the manager's default connection when that role is not configured — so an application with a single default connection needs no extra setup.
+An explicitly named role must be configured or the interceptor throws. An unnamed role
+uses the interceptor's `defaultRole` (default: `write`) and falls back to the manager's
+default connection when that role is not configured.
 
 ### #[Cache]
 
@@ -379,11 +399,17 @@ public function getProfile(int $userId): Profile { ... }
 public function loadProfile(int $userId): Profile { ... }
 ```
 
-The derived key is **one 32-character `xxh128` digest** of `serialize([$identity, $method, $args])`. It is deliberately not human-readable: emitting a readable prefix required sanitizing the identity (`A\B` and `A/B` collapsed to the same `_`), memoizing the result, capping its length and folding long identities into a fallback digest. The flat digest removes all of that and is roughly a third cheaper per call.
+The derived key is one 32-character `xxh128` digest of
+`serialize([$identity, $method, $args])`. It is opaque and avoids identity sanitization,
+length limits, and per-call memoization; it is also roughly one-third cheaper than the
+former readable format.
 
-`serialize()` carries the boundaries between the three parts, so distinct inputs cannot alias — `('ab', 'c')` vs `('a', 'bc')`, `null` vs `''` method names, `'id' => 7` vs `0 => 7`, and `1` vs `'1'` vs `1.0` all produce different keys.
+Serialization preserves distinctions between inputs, including `('ab', 'c')` and
+`('a', 'bc')`, `null` and `''` method names, string and numeric argument keys, and `1`,
+`'1'`, and `1.0`.
 
-Placeholders in an explicit `key:` template are resolved against the argument values, and the resolved template is never re-scanned: a value that merely looks like a placeholder (`'ops_{admin}'`) is inserted verbatim. Only placeholders that are actually **in the template** are substituted, and one that no argument supplies raises a `LogicException` naming it.
+Placeholders in an explicit `key:` template resolve against argument values. Resolved
+values are not scanned again, and unresolved placeholders raise a `LogicException`.
 
 Every value gets a distinct, type-prefixed, key-safe token, so different arguments cannot collapse onto one entry:
 
@@ -396,21 +422,24 @@ Every value gets a distinct, type-prefixed, key-safe token, so different argumen
 | any other string / array / object | `str_` / `arr_` / `obj_` + a digest |
 | unserializable value (closure, resource) | throws |
 
-The prefixes are what keep values of *different* types apart: `42`, `'42'` and `42.0` are three keys, and `'null'` is not `null`. A value the template does not name is never tokenized — it may be an object that cannot be serialized, and failing on it would reject a perfectly resolvable key.
+Type prefixes keep distinct values separate: `42`, `'42'`, and `42.0` produce different
+keys, as do `'null'` and `null`. Unreferenced arguments are not tokenized, so an
+unserializable value does not prevent resolving a key that does not use it.
 
-Two consequences worth knowing:
+Note:
 
-- **Keys are opaque.** `xxh128` is not adversarial-collision resistant, which is fine for arguments the application itself supplies but not for attacker-chosen ones. When arguments are user-controlled and a collision would leak a cached value, pass an explicit `key:` template instead.
-- **Changing the key shape invalidates existing entries.** Treat it as a cache version bump across a deploy.
+- `xxh128` is not resistant to adversarial collisions. For attacker-controlled arguments
+  where a collision could expose cached data, use an explicit `key:` template.
+- Changing the key format invalidates existing entries; treat it as a cache version change.
 
 ### Not everything can be advised
 
-Proxy advice overrides the method:
+Proxy advice overrides methods, so:
 
 - a **`final` method** carrying an advice attribute cannot be overridden — remove `final`, or wrap it;
 - a **`final` class** cannot be extended at all — advice on its methods is unresolvable.
 
-Both are reported as a `RuntimeException` naming the class and method when the proxy is first built.
+Both conditions raise a `RuntimeException` naming the class and method when the proxy is built.
 
 ## Writing a custom interceptor
 
@@ -430,7 +459,7 @@ final class AuditInterceptor implements InterceptorInterface
 
     public function intercept(Invocation $invocation, callable $next): mixed
     {
-        $advice = $invocation->advice(Audited::class);   // null in explicit mode unless advice: is passed
+        $advice = $invocation->advice(Audited::class);   // null in explicit mode unless passed via advice:
 
         $result = $next($invocation);
 
@@ -461,7 +490,10 @@ class OrderService
 
 ## Performance
 
-Measured with `hrtime`, median of 5 × 100k calls (helpers in `benchmarks/aop-overhead.php`), PHP 8.3.31 (ZTS, xdebug off), one Windows 11 machine. **These are indicative figures for this host, not portable guarantees** — allocators, opcache state and CPU frequency shift them by tens of percent. Reproduce with:
+Measured with `hrtime` over five runs of 100k calls each (see
+`benchmarks/aop-overhead.php`), using PHP 8.3.31 (ZTS, xdebug off) on one Windows 11
+machine. **These figures are indicative, not portable guarantees**; allocators, OPcache,
+and CPU frequency can shift results. Reproduce with:
 
 ```bash
 php -d xdebug.mode=off benchmarks/aop-overhead.php
@@ -483,21 +515,26 @@ A representative run:
 | Proxy, 2 (`Retry` + `Log`) | ~2140 |
 | Proxy, 3 (`Retry` + `Log` + `Cache`, warm) | ~3056 |
 
-A zero-interceptor pipeline is a plain variadic call: no `Invocation`, no identity
-derivation, no chain frame. The ~181 ns row is `$pipeline->call($fn, [7])` against a
-long-lived callable, i.e. roughly **+113 ns over a raw call**; the ~229 ns row is the
-same code with a freshly allocated closure per iteration, so most of that difference is
-the caller's own closure allocation, not the pipeline.
+A zero-interceptor pipeline is a plain variadic call, with no `Invocation`, identity
+derivation, or chain frame. With a long-lived callable, `$pipeline->call($fn, [7])` took
+~181 ns (~113 ns over a raw call); with a new closure per iteration, it took ~229 ns.
+Most of the difference comes from allocating the closure at the call site.
 
 Observations from five consecutive full runs on this machine:
 
-- Passing `identity:` saves ~**80 ns** median by skipping the `ReflectionFunction` for closures (range −12 to +137 ns across runs; the saving is real but small and noisy).
-- Proxy vs explicit at 1 interceptor: the proxy was slower in **all five** runs by ~180–250 ns. Part of that gap is the per-call terminal closure the proxy allocates (it replaced an instance-cached one that could not be cloned or serialized — see the proxy section above); the rest is the generated method's extra frame and `Invocation` construction.
-- Proxy vs explicit at 2 interceptors: mixed and within noise (proxy-minus-explicit ranged from −137 to +160 ns across runs).
-- Proxy vs explicit at 3 interceptors (warm cache): the proxy was faster in 4 of 5 runs by 67–562 ns. Both paths short-circuit inside `CacheInterceptor`, so treat this as dispatch+cache-hit cost, not "proxy is universally faster".
-- The proxy's structural advantages (no identity derivation, no advice lookup, no interceptor resolution) are worth the most at longer chains, where the per-call savings compound; at one interceptor the generated method's extra frame, per-call terminal closure and `Invocation` construction cancel them out.
+- Passing `identity:` saved a median of ~80 ns by skipping closure reflection (range:
+  −12 to +137 ns across runs).
+- With one interceptor, the proxy was 180–250 ns slower in all five runs, partly due to
+  its per-call terminal closure, extra method frame, and `Invocation` construction.
+- With two interceptors, proxy and explicit calls were within noise (−137 to +160 ns).
+- With three interceptors and a warm cache, the proxy was 67–562 ns faster in four of
+  five runs. Both paths short-circuit in `CacheInterceptor`, so this measures dispatch
+  and cache-hit cost, not a general proxy advantage.
+- The proxy's reduced identity derivation, advice lookup, and interceptor resolution can
+  benefit longer chains. At one interceptor, these gains are offset by proxy overhead.
 
-Do not optimize against these numbers. The meaningful costs in a real app are the interceptor bodies (a database round trip is microseconds to milliseconds); interceptor dispatch is noise next to them.
+Do not optimize against these figures. Interceptor work, such as a database round trip,
+typically costs microseconds to milliseconds; dispatch is negligible by comparison.
 
 Registration-state costs:
 
@@ -508,4 +545,4 @@ Registration-state costs:
 | `#[Advised]` but no advised methods | one attribute scan, then a plain instance |
 | `#[Advised]` with advised methods | generation once per (class, method) shape; thereafter an OPcache'd file or eval'd class |
 
-Non-advised methods on a proxied class are not overridden and cost nothing.
+Non-advised methods on a proxied class are not overridden and add no proxy dispatch cost.
