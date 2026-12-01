@@ -16,13 +16,16 @@ Three caches are managed here:
  - the AOP proxy cache (`sys_get_temp_dir()/azera_aop`, or whatever
    `AppContext::setAopCacheDir()` selected).
 
-Both Clarity and the AOP proxy generator write CONTENT-ADDRESSED files: a
-changed body lands at a new digest path instead of rewriting the old one. That
-is deliberate — rewriting a cached file and invalidating it discards the
-`op_array` every worker shares, and OPcache books that as
-`wasted_shared_memory` (~1.7 KB per invalidation, measured). The cost of the
-design is that superseded digests accumulate, which is what `cache:prune`
-exists to reclaim.
+The AOP proxy generator writes CONTENT-ADDRESSED files: a changed proxy lands
+at a new digest path instead of rewriting the old one. That is deliberate —
+rewriting a cached file and invalidating it discards the `op_array` every
+worker shares, and OPcache books that as `wasted_shared_memory` (~1.7 KB per
+invalidation, measured). The cost of the design is that superseded digests
+accumulate, which is what `cache:prune` exists to reclaim.
+
+Clarity does not need either half of that: it keeps one file per template and
+overwrites it in place, comparing bytes first so an unchanged recompile does
+not invalidate anything.
 
 Options:
   --only=<target>    Only act on one cache: "bootstrap", "clarity" or "aop"
@@ -44,7 +47,7 @@ Examples:
 
 ## Public methods
 
-### clearAction() · <small>[🗎](../../src/Cli/Tasks/CacheTask.php#L51)</small>
+### clearAction() · <small>[🗎](../../src/Cli/Tasks/CacheTask.php#L54)</small>
 
 `public function clearAction(): void`
 
@@ -57,7 +60,7 @@ Clear all known caches.
 
 ---
 
-### statusAction() · <small>[🗎](../../src/Cli/Tasks/CacheTask.php#L91)</small>
+### statusAction() · <small>[🗎](../../src/Cli/Tasks/CacheTask.php#L94)</small>
 
 `public function statusAction(): void`
 
@@ -70,17 +73,16 @@ Show information about existing cache files.
 
 ---
 
-### pruneAction() · <small>[🗎](../../src/Cli/Tasks/CacheTask.php#L201)</small>
+### pruneAction() · <small>[🗎](../../src/Cli/Tasks/CacheTask.php#L203)</small>
 
 `public function pruneAction(): void`
 
-Delete compiled template bodies that no pointer references.
+Delete superseded generated files.
 
-Superseded digests are inert — nothing loads them — but they occupy the
-cache directory and, if OPcache cached them, its shared memory until a
-master restart. This is a maintenance task rather than request-path
-work because an unreferenced file may still be about to be required by a
-worker that read the pointer a moment earlier.
+Only the AOP proxy cache accumulates them: a proxy is regenerated on every
+generator or advice change, and rewriting a cached file discards the
+`op_array` every worker shares. Clarity does not need this — it keeps one
+file per template and overwrites it in place.
 
 **Return value**
 

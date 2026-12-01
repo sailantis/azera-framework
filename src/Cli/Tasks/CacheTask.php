@@ -20,13 +20,16 @@ use Azera\Cli\Task;
  *  - the AOP proxy cache (`sys_get_temp_dir()/azera_aop`, or whatever
  *    `AppContext::setAopCacheDir()` selected).
  *
- * Both Clarity and the AOP proxy generator write CONTENT-ADDRESSED files: a
- * changed body lands at a new digest path instead of rewriting the old one. That
- * is deliberate — rewriting a cached file and invalidating it discards the
- * `op_array` every worker shares, and OPcache books that as
- * `wasted_shared_memory` (~1.7 KB per invalidation, measured). The cost of the
- * design is that superseded digests accumulate, which is what `cache:prune`
- * exists to reclaim.
+ * The AOP proxy generator writes CONTENT-ADDRESSED files: a changed proxy lands
+ * at a new digest path instead of rewriting the old one. That is deliberate —
+ * rewriting a cached file and invalidating it discards the `op_array` every
+ * worker shares, and OPcache books that as `wasted_shared_memory` (~1.7 KB per
+ * invalidation, measured). The cost of the design is that superseded digests
+ * accumulate, which is what `cache:prune` exists to reclaim.
+ *
+ * Clarity does not need either half of that: it keeps one file per template and
+ * overwrites it in place, comparing bytes first so an unchanged recompile does
+ * not invalidate anything.
  *
  * Options:
  *   --only=<target>    Only act on one cache: "bootstrap", "clarity" or "aop"
@@ -190,13 +193,12 @@ class CacheTask extends Task
     }
 
     /**
-     * Delete compiled template bodies that no pointer references.
+     * Delete superseded generated files.
      *
-     * Superseded digests are inert — nothing loads them — but they occupy the
-     * cache directory and, if OPcache cached them, its shared memory until a
-     * master restart. This is a maintenance task rather than request-path
-     * work because an unreferenced file may still be about to be required by a
-     * worker that read the pointer a moment earlier.
+     * Only the AOP proxy cache accumulates them: a proxy is regenerated on every
+     * generator or advice change, and rewriting a cached file discards the
+     * `op_array` every worker shares. Clarity does not need this — it keeps one
+     * file per template and overwrites it in place.
      */
     public function pruneAction(): void
     {
@@ -204,29 +206,11 @@ class CacheTask extends Task
         $olderThan = (int) ($this->option('older-than') ?? 0);
         $pruned    = [];
 
-        if ($only === null || $only === 'clarity') {
-            $dir = $this->getClarityCachePath();
-
-            if (is_dir($dir) && method_exists(\Clarity\Engine\Cache::class, 'prune')) {
-                $cache  = new \Clarity\Engine\Cache($dir);
-                $result = $cache->prune($olderThan);
-
-                $pruned[] = sprintf(
-                    'Pruned %d unreferenced compiled template file(s), %d from the previous layout; kept %d still referenced.',
-                    $result['removed'],
-                    $result['legacy'] ?? 0,
-                    $result['kept'],
-                );
-            } elseif (!is_dir($dir)) {
-                if ($only === 'clarity') {
-                    $pruned[] = 'No Clarity cache directory found at ' . ($dir === '' ? '(unknown)' : $dir) . '.';
-                }
-            } else {
-                // The installed clarity-engine predates content-addressed bodies, so
-                // there are no superseded digests to collect — but saying so beats a
-                // fatal `undefined method` in a maintenance command.
-                $pruned[] = 'Clarity cache pruning needs a clarity-engine version with Cache::prune().';
-            }
+        if ($only === 'clarity') {
+            // Clarity keeps one file per template, so a changed template
+            // overwrites its file instead of leaving a superseded body behind.
+            // There is nothing for this command to collect.
+            $pruned[] = 'Nothing to prune for clarity: a template has exactly one cache file.';
         }
 
         if ($only === null || $only === 'aop') {
@@ -475,10 +459,8 @@ class CacheTask extends Task
             return;
         }
 
-        $count  = 0;
-        $bytes  = 0;
-        $bodies = 0;
-        $ptrs   = 0;
+        $count = 0;
+        $bytes = 0;
 
         $iterator = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)
@@ -486,31 +468,13 @@ class CacheTask extends Task
 
         foreach ($iterator as $file) {
             /** @var \SplFileInfo $file */
-            if (!$file->isFile()) {
+            if (!$file->isFile() || !str_ends_with($file->getFilename(), '.php')) {
                 continue;
             }
 
-            $name = $file->getFilename();
-
-            if (str_ends_with($name, '.ptr')) {
-                $ptrs++;
-                $count++;
-                $bytes += $file->getSize();
-                continue;
-            }
-
-            if (str_ends_with($name, '.php')) {
-                $count++;
-                $bytes += $file->getSize();
-                if (preg_match('/^[0-9a-f]{32}-[0-9a-f]+\.php$/', $name) === 1) {
-                    $bodies++;
-                }
-            }
+            $count++;
+            $bytes += $file->getSize();
         }
-
-        // Unreferenced bodies, resolved through the pointer API rather than by
-        // reading files: the pointer format is the store's business, not the CLI's.
-        $stale = $ptrs > 0 ? $this->countStaleBodies($dir) : 0;
 
         if ($count === 0) {
             $this->writeln("  {$label}  " . $this->style('empty', 'gray'));
@@ -520,73 +484,8 @@ class CacheTask extends Task
         $sizeStr = $bytes > 1024 * 1024
             ? round($bytes / 1024 / 1024, 1) . ' MB'
             : ($bytes > 1024 ? round($bytes / 1024, 1) . ' KB' : $bytes . ' bytes');
-        $this->writeln("  {$label}  {$count} file(s), {$sizeStr}");
 
-        if ($bodies > 0) {
-            $hint = $stale > 0
-                ? $stale . ' unreferenced — run `cache:prune`'
-                : 'all referenced';
-            $this->writeln("  {$label}  {$bodies} compiled body/bodies, {$ptrs} pointer(s), {$hint}");
-        }
-    }
-
-    /**
-     * Count compiled bodies no pointer refers to.
-     *
-     * Reads the pointer FILES directly: a pointer is `<hash>.ptr` holding a
-     * serialized record whose class name ends in the body's digest, so
-     * `<hash>-<digest>.php` is exactly the set still in use.
-     */
-    private function countStaleBodies(string $dir): int
-    {
-        $referenced = [];
-
-        foreach (new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS) as $bucket) {
-            if ($bucket->isDot() || !$bucket->isDir()) {
-                continue;
-            }
-
-            foreach (new \DirectoryIterator($bucket->getPathname()) as $entry) {
-                if ($entry->isDot() || !$entry->isFile() || !str_ends_with($entry->getFilename(), '.ptr')) {
-                    continue;
-                }
-
-                $raw = @file_get_contents($entry->getPathname());
-                if (!is_string($raw) || $raw === '') {
-                    continue;
-                }
-
-                try {
-                    $data = @unserialize($raw, ['allowed_classes' => false]);
-                } catch (\Throwable) {
-                    continue;
-                }
-
-                if (!is_array($data) || !is_string($data['class'] ?? null)) {
-                    continue;
-                }
-
-                $hash   = substr($entry->getFilename(), 0, -4);
-                $digest = substr($data['class'], strrpos($data['class'], '_') + 1);
-                $referenced[$hash . '-' . $digest . '.php'] = true;
-            }
-        }
-
-        $stale = 0;
-        foreach (new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS) as $bucket) {
-            if ($bucket->isDot() || !$bucket->isDir()) {
-                continue;
-            }
-            foreach (new \DirectoryIterator($bucket->getPathname()) as $entry) {
-                if ($entry->isFile()
-                    && preg_match('/^[0-9a-f]{32}-[0-9a-f]+\.php$/', $entry->getFilename()) === 1
-                    && !isset($referenced[$entry->getFilename()])
-                ) {
-                    $stale++;
-                }
-            }
-        }
-
-        return $stale;
+        // One file per template, so the file count IS the template count.
+        $this->writeln("  {$label}  {$count} compiled template(s), {$sizeStr}");
     }
 }
