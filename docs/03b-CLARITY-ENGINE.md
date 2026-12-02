@@ -1029,13 +1029,13 @@ Rows are ordered by median, fastest first. A difference of a few percent is a ti
 
 | Engine | First render (ms) | Mean (ms) | Median (ms) | Min (ms) | p95 (ms) | Retained (MB) | Peak (MB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Clarity | 25.747 | 0.355 | 0.345 | 0.326 | 0.405 | 2.28 | 2.68 |
-| Native | 1.605 | 0.406 | 0.394 | 0.372 | 0.466 | 1.61 | 2.15 |
-| Plates | 3.643 | 0.436 | 0.423 | 0.400 | 0.502 | 1.68 | 2.57 |
-| Stempler | 58.702 | 0.438 | 0.425 | 0.400 | 0.503 | 2.42 | 2.84 |
-| Latte | 85.970 | 0.626 | 0.603 | 0.577 | 0.719 | 2.88 | 8.56 |
-| Blade | 39.701 | 0.665 | 0.644 | 0.609 | 0.764 | 3.01 | 3.49 |
-| Twig | 65.207 | 1.066 | 1.035 | 0.986 | 1.224 | 2.93 | 3.62 |
+| Clarity | 30.039 | 0.357 | 0.346 | 0.324 | 0.413 | 2.35 | 2.76 |
+| Native | 1.446 | 0.408 | 0.396 | 0.373 | 0.468 | 1.61 | 2.15 |
+| Plates | 3.636 | 0.439 | 0.423 | 0.400 | 0.511 | 1.68 | 2.56 |
+| Stempler | 59.878 | 0.439 | 0.425 | 0.400 | 0.504 | 2.42 | 2.84 |
+| Latte | 86.589 | 0.629 | 0.605 | 0.577 | 0.725 | 2.88 | 8.56 |
+| Blade | 39.208 | 0.672 | 0.648 | 0.611 | 0.777 | 3.01 | 3.49 |
+| Twig | 61.666 | 1.074 | 1.039 | 0.988 | 1.248 | 2.93 | 3.62 |
 
 **Environment** — PHP 8.5.11 · Linux 6.8.0-139-generic · SAPI cli · OPcache (`opcache.enable_cli`): yes · JIT: tracing (buffer 64M) · Clarity template revalidate: 60 s
 
@@ -1043,9 +1043,9 @@ Rows are ordered by median, fastest first. A difference of a few percent is a ti
 
 **Method** — Steady-state timings: the render loop for each (engine, page) cell runs in its own fresh process against a warm cache: one untimed warm-up render, then runs x iterations-per-run timed renders. No order: each (engine, page) cell is measured in its own process, so measurement order cannot affect a cell. The first render was measured as one render in a fresh process with a cold template cache: engine class loading, template compile, cache write and one render.
 
-**Engines** — Clarity dev-main (v0.7.0) · NativeEngine (Azera) dev-main (v0.7.0) · Plates 3.6.0 · Blade 12.69.2 · Twig 3.27.0 · Stempler 3.17.2 · Latte 3.1.6
+**Engines** — Clarity dev-main (v0.7.0-1-g95e2339) · NativeEngine (Azera) dev-main (v0.7.0-3-gcd7a45d) · Plates 3.6.0 · Blade 12.69.2 · Twig 3.27.0 · Stempler 3.17.2 · Latte 3.1.6
 
-_Measured 2026-12-02T05:50:38+00:00_
+_Measured 2026-12-02T17:33:17+00:00_
 
 Full report — every chart, including the first render and per-run memory: <https://sailantis.github.io/azera-competition/benchmarks/view-engine.html>
 <!-- view-engine:end -->
@@ -1058,7 +1058,7 @@ The harness lives in `azera-competition` (not in this repository): run
 
 |                       | ClarityEngine _(default)_                                      | NativeEngine                             |
 | --------------------- | -------------------------------------------------------------- | ---------------------------------------- |
-| Template syntax       | Clarity DSL (`{{ }}`, `{% %}`, `{# #}`)                        | Plain PHP (`<?= ?>`, `<?php ?>`)         |
+| Template syntax       | Clarity (`{{ }}`, `{% %}`, `{# #}`)                        | Plain PHP (`<?= ?>`, `<?php ?>`)         |
 | Sandboxed             | Yes (opt-in grants via [policies](#policies))                  | No                                       |
 | Auto-escaping         | On by default, context-aware (`html`/`js`/`css`); per-expression via `escape` / `raw`, policy-wide via `escapeHtml` | Manual                                   |
 | Compilation & caching | Yes                                                            | No                                       |
