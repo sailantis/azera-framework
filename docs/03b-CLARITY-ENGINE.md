@@ -799,9 +799,7 @@ $ctx->view()->setDebugMode(false);                     // everything off
 $ctx->view()->isDebugMode();                           // check the current state
 ```
 
-There is one debug switch. `setDebugMode()` turns on the compiler assertions, the
-context-aware renderers, the event bus and the panel, and turns all of them back
-off; `enableDebug()` is still accepted as a deprecated alias.
+There is one debug switch. `setDebugMode()` turns on the compiler assertions, the context-aware renderers, the event bus and the panel, and turns all of them back off.
 
 When active:
 
