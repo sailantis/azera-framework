@@ -4,9 +4,9 @@ The headline numbers from the measured Volucer deployment. Volucer runs the app 
 
 **Environment** — PHP 8.5.11 · Linux 6.8.0-139-generic · OPcache: yes · JIT: tracing (buffer 64M) · 1000 iterations per run over 10 runs, lower is better.
 
-**Frameworks** — Azera v0.6.0-10-g3926ba6 · Laravel 12.69.2 · Symfony 7.4.18 · Spiral 3.17.2 · CodeIgniter 4.7.4 · CakePHP 5.4.0 · Phalcon 6.0.0RC4.
+**Frameworks** — Azera v0.7.0 · Laravel 12.69.2 · Symfony 7.4.18 · Spiral 3.17.2 · CodeIgniter 4.7.4 · CakePHP 5.4.0 · Phalcon 6.0.0RC4.
 
-_Measured 2026-11-26T01:57:45+00:00_
+_Measured 2026-12-02T05:51:46+00:00_
 
 ## Total response times
 
@@ -57,32 +57,32 @@ These rows are end-to-end for a resident worker with a pool that never recycles 
 
 | Request | Workload | Azera | Laravel | Symfony | Spiral | CodeIgniter | CakePHP | Phalcon |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| `GET /api/routing/1` | no DB — typed route + constant body (routing only) | **0.159** | 0.336 | 0.244 | 0.660 | 0.537 | 0.242 | 0.182 |
-| `GET /` | no DB — routing + template only | **0.175** | 0.427 | 0.340 | 0.680 | 0.680 | 0.315 | 0.208 |
-| `GET /echo` | no DB — static route, constant body (throughput floor) | **0.155** | 0.351 | 0.252 | 0.631 | 0.507 | 0.248 | 0.179 |
-| `GET /items` | 20 of 1000 items (page 1, + COUNT) | **0.284** | 0.918 | 0.844 | 0.952 | 1.02 | 0.768 | 0.662 |
-| `GET /items-fast` | 20 of 1000 items (page 1, + COUNT), hydrated rows not built | **0.274** | 0.765 | 0.787 | 0.906 | 0.974 | 0.699 | 0.602 |
-| `GET /items/1` | 1 item by id | **0.208** | 0.669 | 0.496 | 0.815 | 0.916 | 0.630 | 0.368 |
-| `POST /items` | 1 row upserted (sentinel #999999) | **0.270** | 0.836 | 0.588 | 0.987 | 1.03 | 0.802 | 0.547 |
-| `GET /items-qb` | 20 of 1000 items (page 1, + COUNT) | **0.267** | 0.675 | 0.506 | 0.759 | 0.972 | 0.587 | 0.329 |
-| `GET /items-qb/1` | 1 item by id | **0.236** | 0.579 | 0.366 | 0.752 | 0.899 | 0.501 | 0.240≈ |
-| `POST /items-qb` | 1 row upserted (sentinel #999997) | 0.292≈ | 0.702 | 0.429 | 0.822 | 1.08 | 0.606 | **0.288** |
-| `GET /api/items` | 20 of 1000 items as JSON | **0.255** | 0.784 | 0.480 | 0.813 | 0.839 | 0.501 | 0.361 |
-| `GET /api/items-fast` | 20 of 1000 items as JSON, rows not hydrated | **0.221** | 0.521 | 0.459 | 0.756 | 0.846 | 0.505 | 0.423 |
-| `GET /api/items/1` | 1 item by id as JSON | **0.206** | 0.603 | 0.440 | 0.746 | 0.835 | 0.505 | 0.378 |
-| `POST /api/items` | 1 row upserted (sentinel #999998) | **0.240** | 0.731 | 0.469 | 0.904 | 0.881 | 0.668 | 0.482 |
-| `GET /features/aop-tx` | 1 row upserted (sentinel #888800) | **0.221** | — | — | — | — | — | — |
-| `GET /features/aop-tx-direct` | 1 row upserted (sentinel #888800) | **0.218** | 0.487 | 0.316 | 0.756 | 0.918 | 0.486 | 0.245 |
-| `GET /features/aop-tx-explicit` | 1 row upserted (sentinel #888800) | **0.226** | — | — | 0.799 | — | — | — |
-| `GET /features/aop-cache` | COUNT(*) of 1000 rows, cached 10s by #[Cache] (miss = query) | **0.177** | — | — | — | — | — | — |
-| `GET /features/aop-cache-direct` | COUNT(*) of 1000 rows, cached 10s by hand (miss = query) | **0.174** | 0.332 | 0.231 | 0.650 | 0.592 | 0.292 | 0.189 |
-| `GET /features/log` | no DB — one in-memory log sink per entrant | **0.166** | 0.446 | 0.233 | 0.706 | 0.646 | 0.287 | 0.188 |
-| `GET /features/db-events` | 1 row upserted (sentinel #888800) + COUNT(*), events collected | **0.226** | 0.601 | 0.543 | 0.937 | 1.01 | 0.621 | 0.263 |
-| `GET /features/events` | no DB — in-process listeners | **0.220** | 0.501 | 0.390 | 0.806 | 0.945 | 0.512 | 1.86 |
-| `GET /features/validation` | no DB — validator run | **0.185** | 1.06 | 0.488 | 0.735 | 0.864 | 0.460 | 0.221 |
-| `GET /features/config` | no DB — config lookup | **0.177** | 0.375 | 0.274 | 0.684 | 0.587 | 0.271 | 0.184 |
-| `GET /features/rate-limit` | no DB — cache-backed limiter | **0.177** | 0.355 | 0.283 | 0.693 | 0.605 | 0.280 | 0.183 |
-| `GET /features/lifecycle-hooks` | no DB — a request/response hook stamps a header and sets 203, via each framework's own mechanism | **0.177** | 0.318 | 0.268 | 0.661 | 0.615 | 0.282 | 0.181≈ |
+| `GET /api/routing/1` | no DB — typed route + constant body (routing only) | **0.160** | 0.326 | 0.239 | 0.574 | 0.529 | 0.244 | 0.183 |
+| `GET /` | no DB — routing + template only | **0.176** | 0.420 | 0.263 | 0.642 | 0.695 | 0.299 | 0.208 |
+| `GET /echo` | no DB — static route, constant body (throughput floor) | **0.164** | 0.370 | 0.227 | 0.581 | 0.578 | 0.261 | 0.166≈ |
+| `GET /items` | 20 of 1000 items (page 1, + COUNT) | **0.320** | 0.889 | 0.851 | 0.916 | 1.03 | 0.722 | 0.664 |
+| `GET /items-fast` | 20 of 1000 items (page 1, + COUNT), hydrated rows not built | **0.289** | 0.754 | 0.833 | 0.893 | 0.946 | 0.707 | 0.639 |
+| `GET /items/1` | 1 item by id | **0.227** | 0.608 | 0.506 | 0.784 | 0.917 | 0.633 | 0.444 |
+| `POST /items` | 1 row upserted (sentinel #999999) | **0.345** | 0.815 | 0.601 | 0.980 | 1.06 | 0.746 | 0.560 |
+| `GET /items-qb` | 20 of 1000 items (page 1, + COUNT) | **0.281** | 0.682 | 0.559 | 0.823 | 0.962 | 0.542 | 0.319 |
+| `GET /items-qb/1` | 1 item by id | **0.224** | 0.556 | 0.448 | 0.744 | 0.891 | 0.483 | 0.253 |
+| `POST /items-qb` | 1 row upserted (sentinel #999997) | **0.283** | 0.714 | 0.504 | 0.832 | 1.11 | 0.604 | 0.336 |
+| `GET /api/items` | 20 of 1000 items as JSON | **0.245** | 0.800 | 0.563 | 0.812 | 0.843 | 0.490 | 0.401 |
+| `GET /api/items-fast` | 20 of 1000 items as JSON, rows not hydrated | **0.217** | 0.577 | 0.520 | 0.744 | 0.817 | 0.460 | 0.444 |
+| `GET /api/items/1` | 1 item by id as JSON | **0.203** | 0.651 | 0.467 | 0.739 | 0.808 | 0.471 | 0.383 |
+| `POST /api/items` | 1 row upserted (sentinel #999998) | **0.240** | 0.740 | 0.547 | 0.895 | 0.912 | 0.668 | 0.501 |
+| `GET /features/aop-tx` | 1 row upserted (sentinel #888800) | **0.224** | — | — | — | — | — | — |
+| `GET /features/aop-tx-direct` | 1 row upserted (sentinel #888800) | **0.219** | 0.492 | 0.391 | 0.757 | 0.961 | 0.474 | 0.243 |
+| `GET /features/aop-tx-explicit` | 1 row upserted (sentinel #888800) | **0.215** | — | — | 0.789 | — | — | — |
+| `GET /features/aop-cache` | COUNT(*) of 1000 rows, cached 10s by #[Cache] (miss = query) | **0.181** | — | — | — | — | — | — |
+| `GET /features/aop-cache-direct` | COUNT(*) of 1000 rows, cached 10s by hand (miss = query) | **0.177** | 0.337 | 0.281 | 0.649 | 0.626 | 0.286 | 0.188 |
+| `GET /features/log` | no DB — one in-memory log sink per entrant | **0.181** | 0.448 | 0.300 | 0.704 | 0.589 | 0.290 | 0.194 |
+| `GET /features/db-events` | 1 row upserted (sentinel #888800) + COUNT(*), events collected | **0.220** | 0.607 | 0.556 | 0.897 | 0.954 | 0.607 | 0.241 |
+| `GET /features/events` | no DB — in-process listeners | **0.215** | 0.507 | 0.397 | 0.741 | 0.923 | 0.499 | 0.221≈ |
+| `GET /features/validation` | no DB — validator run | **0.187** | 1.05 | 0.503 | 0.666 | 0.893 | 0.387 | 0.231 |
+| `GET /features/config` | no DB — config lookup | **0.176** | 0.386 | 0.285 | 0.608 | 0.642 | 0.236 | 0.190 |
+| `GET /features/rate-limit` | no DB — cache-backed limiter | **0.177** | 0.401 | 0.312 | 0.678 | 0.661 | 0.281 | 0.190 |
+| `GET /features/lifecycle-hooks` | no DB — a request/response hook stamps a header and sets 203, via each framework's own mechanism | **0.150** | 0.384 | 0.312 | 0.678 | 0.657 | 0.275 | 0.185 |
 
 **Full comparison** — this page is a summary. The complete report, with every feature chart and the endpoint table for all six frameworks, is published at:
 
