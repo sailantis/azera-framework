@@ -35,7 +35,7 @@ One race per framework feature, each run as a real request against a real databa
 
 ## Resident worker memory
 
-Read from inside the live worker after each endpoint, on an extra untimed request that never touches the latency numbers. All six frameworks are drawn on one shared MB axis. The **left cap** is the PHP heap with the application booted and **no request served** — the framework's own data structures, with opcache bytecode excluded because it lives in shared memory. The **dot** is the heap after the last endpoint, and the **right cap** is the largest heap any endpoint reached. A narrow-left range that reaches far right is the shape worth watching: cheap to exist, expensive at its worst.
+Read from inside the live worker after each endpoint, on an extra untimed request that never touches the latency numbers. All seven frameworks are drawn on one shared MB axis. The **left cap** is the PHP heap with the application booted and **no request served** — the framework's own data structures, with opcache bytecode excluded because it lives in shared memory. The **dot** is the heap after the last endpoint, and the **right cap** is the largest heap any endpoint reached. A narrow-left range that reaches far right is the shape worth watching: cheap to exist, expensive at its worst.
 
 The numbers are read from the resident Volucer attach worker, which answers them directly in response headers.
 
@@ -84,7 +84,7 @@ These rows are end-to-end for a resident worker with a pool that never recycles 
 | `GET /features/rate-limit` | no DB — cache-backed limiter | **0.177** | 0.401 | 0.312 | 0.678 | 0.661 | 0.281 | 0.190 |
 | `GET /features/lifecycle-hooks` | no DB — a request/response hook stamps a header and sets 203, via each framework's own mechanism | **0.150** | 0.384 | 0.312 | 0.678 | 0.657 | 0.275 | 0.185 |
 
-**Full comparison** — this page is a summary. The complete report, with every feature chart and the endpoint table for all six frameworks, is published at:
+**Full comparison** — this page is a summary. The complete report, with every feature chart and the endpoint table for all seven frameworks, is published at:
 
 - The complete report (all seven frameworks, every deployment model) — <https://sailantis.github.io/azera-competition/benchmarks/>
 - This model, measured end to end — <https://sailantis.github.io/azera-competition/benchmarks/view-real-volucer-attach.html>
