@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-02
+
+Install with `composer require`. This **minor** release requires
+`sailantis/clarity-engine` **0.7.0**, rebuilds AOP around a single invocation model,
+and adds upserts on alternate unique keys.
+
+Two upgrade steps are worth planning for. **Interceptors have a new signature** —
+`intercept(Invocation $invocation, callable $next): mixed` — so any custom
+interceptor you wrote must be migrated; [docs/UPGRADING.md](docs/UPGRADING.md) has a
+before/after table for every value that used to come from `ReflectionMethod`. And
+**generated proxies must be regenerated**: the advice map and parameter names are now
+baked into each proxy, so delete the AOP cache directory (or change the advice) and
+let the next request rebuild it.
+
 ### Changed
 
 - **Generated proxies embed advice arguments and parameter names.** `AopRuntime::plan()`
@@ -502,7 +516,8 @@ with the packaging and tooling a published library is expected to carry.
 characters`. The pipeline now reflects a named class, and over-long keys are
   folded into a fixed-length digest instead of overflowing.
 
-[Unreleased]: https://github.com/sailantis/azera-framework/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/sailantis/azera-framework/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/sailantis/azera-framework/releases/tag/v0.7.0
 [0.6.0]: https://github.com/sailantis/azera-framework/releases/tag/v0.6.0
 [0.5.1]: https://github.com/sailantis/azera-framework/releases/tag/v0.5.1
 [0.5.0]: https://github.com/sailantis/azera-framework/releases/tag/v0.5.0
