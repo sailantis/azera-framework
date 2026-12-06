@@ -1023,29 +1023,29 @@ figures cannot drift from the data they came from:
 <!-- view-engine:begin -->
 Clarity is measured against other PHP template engines rendering the same page, on the same machine and PHP build. The chart and the table below are generated from the run's own JSON.
 
-![Template engine benchmark](images/benchmarks/view-engine/render-time.svg)
+![Template engine benchmark](images/benchmarks/view-engine/render-time.svg?v=4668a3540e)
 
 Rows are ordered by median, fastest first. A difference of a few percent is a tie — it is within a single engine's own run-to-run spread.
 
-| Engine | First render (ms) | Mean (ms) | Median (ms) | Min (ms) | p95 (ms) | Retained (MB) | Peak (MB) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Clarity | 30.039 | 0.357 | 0.346 | 0.324 | 0.413 | 2.35 | 2.76 |
-| Native | 1.446 | 0.408 | 0.396 | 0.373 | 0.468 | 1.61 | 2.15 |
-| Plates | 3.636 | 0.439 | 0.423 | 0.400 | 0.511 | 1.68 | 2.56 |
-| Stempler | 59.878 | 0.439 | 0.425 | 0.400 | 0.504 | 2.42 | 2.84 |
-| Latte | 86.589 | 0.629 | 0.605 | 0.577 | 0.725 | 2.88 | 8.56 |
-| Blade | 39.208 | 0.672 | 0.648 | 0.611 | 0.777 | 3.01 | 3.49 |
-| Twig | 61.666 | 1.074 | 1.039 | 0.988 | 1.248 | 2.93 | 3.62 |
+| Engine | First render (ms) | Compile (ms) | Mean (ms) | Median (ms) | Min (ms) | p95 (ms) | Retained (MB) | Peak (MB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Clarity | 5.224 | 1.226 | 0.354 | 0.344 | 0.325 | 0.406 | 2.35 | 2.74 |
+| Native | 1.458 | — | 0.408 | 0.396 | 0.373 | 0.470 | 1.61 | 2.15 |
+| Stempler | 58.989 | 4.173 | 0.440 | 0.426 | 0.402 | 0.506 | 2.42 | 2.84 |
+| Plates | 2.616 | — | 0.443 | 0.428 | 0.406 | 0.515 | 1.68 | 2.57 |
+| Latte | 74.609 | 5.783 | 0.631 | 0.606 | 0.579 | 0.734 | 2.88 | 8.56 |
+| Blade | 21.598 | 1.185 | 0.670 | 0.647 | 0.610 | 0.776 | 3.01 | 3.49 |
+| Twig | 51.039 | 2.452 | 1.068 | 1.033 | 0.986 | 1.241 | 2.93 | 3.62 |
 
 **Environment** — PHP 8.5.11 · Linux 6.8.0-139-generic · SAPI cli · OPcache (`opcache.enable_cli`): yes · JIT: tracing (buffer 64M) · Clarity template revalidate: 60 s
 
 **Budget** — 10,000 renders × 30 runs, 200 items per render
 
-**Method** — Steady-state timings: the render loop for each (engine, page) cell runs in its own fresh process against a warm cache: one untimed warm-up render, then runs x iterations-per-run timed renders. No order: each (engine, page) cell is measured in its own process, so measurement order cannot affect a cell. The first render was measured as one render in a fresh process with a cold template cache: engine class loading, template compile, cache write and one render.
+**Method** — Steady-state timings: the render loop for each (engine, page) cell runs in its own fresh process against a warm cache: one untimed warm-up render, then runs x iterations-per-run timed renders. No order: each (engine, page) cell is measured in its own process, so measurement order cannot affect a cell. The first render was measured as one render in a fresh process with a cold template cache: template compile, cache write and one render. Each engine’s own runtime classes are loaded BEFORE the clock starts, because that cost is once-per-process and page-independent.
 
-**Engines** — Clarity dev-main (v0.7.0-1-g95e2339) · NativeEngine (Azera) dev-main (v0.7.0-3-gcd7a45d) · Plates 3.6.0 · Blade 12.69.2 · Twig 3.27.0 · Stempler 3.17.2 · Latte 3.1.6
+**Engines** — Clarity dev-main (v0.8.0-rc.1) · NativeEngine (Azera) dev-main (v0.7.0-4-g888270c+dirty) · Plates 3.6.0 · Blade 12.69.2 · Twig 3.27.0 · Stempler 3.17.2 · Latte 3.1.6
 
-_Measured 2026-12-02T17:33:17+00:00_
+_Measured 2026-12-05T15:41:05+00:00_
 
 Full report — every chart, including the first render and per-run memory: <https://sailantis.github.io/azera-competition/benchmarks/view-engine.html>
 <!-- view-engine:end -->

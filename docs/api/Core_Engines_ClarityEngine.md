@@ -43,7 +43,7 @@ Cache location: sys_get_temp_dir()/clarity  (configurable via setCachePath())
 
 ---
 
-### setDebugMode() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L81)</small>
+### setDebugMode() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L82)</small>
 
 `public function setDebugMode(Clarity\Debug\DumpOptions|bool|null $debug = true): static`
 
@@ -68,8 +68,9 @@ Debug mode affects the following aspects of the engine:
 - the HTML debug panel, when `DumpOptions::showPanel()` is set.
 
 `true` enables debug with default options. Passing a `DumpOptions`
-enables it with those options. `false` and `null` both disable it, and
-`false` is equivalent to `disableDebug()`.
+enables it with those options. `false` and `null` both disable it, tearing
+down everything debug installed: the event bus, the panel, and the
+registry's dump/dd handlers.
 
 `dd()` is the one exception: it is never pruned, so the registry refuses
 it while debug is off instead of dumping raw, unmasked values.
@@ -87,7 +88,7 @@ it while debug is off instead of dumping raw, unmasked values.
 
 ---
 
-### isDebugMode() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L130)</small>
+### isDebugMode() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L131)</small>
 
 `public function isDebugMode(): bool`
 
@@ -100,7 +101,7 @@ Return whether debug mode is currently enabled.
 
 ---
 
-### setPolicy() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L157)</small>
+### setPolicy() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L158)</small>
 
 `public function setPolicy(Clarity\Engine\Policy|array $policy): static`
 
@@ -135,7 +136,7 @@ automatically under another.
 
 ---
 
-### getPolicy() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L173)</small>
+### getPolicy() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L174)</small>
 
 `public function getPolicy(): Clarity\Engine\Policy`
 
@@ -152,7 +153,7 @@ example `getPolicy()->isSandboxed()`.
 
 ---
 
-### isSandboxed() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L184)</small>
+### isSandboxed() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L185)</small>
 
 `public function isSandboxed(): bool`
 
@@ -168,50 +169,7 @@ policy grants no PHP-reaching rule.
 
 ---
 
-### enableDebug() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L203)</small>
-
-`public function enableDebug(Clarity\Debug\DumpOptions|null $opts = null): static`
-
-Enable full debug mode. Equivalent to `setDebugMode()`.
-
-```php
-$engine->enableDebug();   // default options
-$engine->enableDebug(new DumpOptions(showPanel: true, maxDepth: 4));
-```
-
-**Deprecated**: Use {@see \setDebugMode()}. Passing `true` or a {@see \DumpOptions} enables debug the same way.
-Kept as an alias so existing code keeps working.
-
-**Parameters**
-
-| Name | Type | Default | Description |
-|---|---|---|---|
-| `$opts` | Clarity\Debug\DumpOptions\|null | `null` | Options for depth, masking, and the panel. |
-
-**Return value**
-
-- Type: `static`
-
-
----
-
-### disableDebug() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L216)</small>
-
-`public function disableDebug(): static`
-
-Disable debug mode and tear down everything it installed: the event bus,
-the panel, and the registry's dump/dd handlers.
-
-**Deprecated**: Use {@see setDebugMode(false)} instead.
-
-**Return value**
-
-- Type: `static`
-
-
----
-
-### getDebugBus() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L224)</small>
+### getDebugBus() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L193)</small>
 
 `public function getDebugBus(): Clarity\Debug\DebugEventBus|null`
 
@@ -224,7 +182,7 @@ Return the active DebugEventBus, or null when debug mode is off.
 
 ---
 
-### getDebugPanel() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L233)</small>
+### getDebugPanel() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L202)</small>
 
 `public function getDebugPanel(): Clarity\Debug\HtmlDebugPanel|null`
 
@@ -238,7 +196,7 @@ panel is not enabled via `DumpOptions::showPanel()`.
 
 ---
 
-### getDebugOptions() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L243)</small>
+### getDebugOptions() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L212)</small>
 
 `public function getDebugOptions(): Clarity\Debug\DumpOptions|null`
 
@@ -253,7 +211,7 @@ next `dd()` or `dump()`.
 
 ---
 
-### setViewPath() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L254)</small>
+### setViewPath() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L223)</small>
 
 `public function setViewPath(string $path): static`
 
@@ -272,7 +230,7 @@ Set the base path for resolving relative template names.
 
 ---
 
-### getViewPath() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L280)</small>
+### getViewPath() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L249)</small>
 
 `public function getViewPath(): string`
 
@@ -286,7 +244,7 @@ Get the currently configured base path for view resolution.
 
 ---
 
-### setExtension() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L291)</small>
+### setExtension() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L260)</small>
 
 `public function setExtension(string $ext): static`
 
@@ -305,7 +263,7 @@ Set the view file extension for this instance.
 
 ---
 
-### getExtension() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L308)</small>
+### getExtension() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L277)</small>
 
 `public function getExtension(): string`
 
@@ -319,7 +277,7 @@ Get the file extension used when resolving templates.
 
 ---
 
-### addNamespace() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L322)</small>
+### addNamespace() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L291)</small>
 
 `public function addNamespace(string $name, string $path): static`
 
@@ -341,7 +299,7 @@ Views can be referenced using the syntax "namespace::view.name".
 
 ---
 
-### getNamespaces() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L349)</small>
+### getNamespaces() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L318)</small>
 
 `public function getNamespaces(): array`
 
@@ -355,7 +313,7 @@ Get the currently registered view namespaces.
 
 ---
 
-### addModule() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L371)</small>
+### addModule() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L340)</small>
 
 `public function addModule(Clarity\ModuleInterface $module): static`
 
@@ -385,7 +343,7 @@ $engine->addModule(new \Clarity\Localization\TranslationModule([
 
 ---
 
-### addInlineFilter() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L399)</small>
+### addInlineFilter() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L368)</small>
 
 `public function addInlineFilter(string $name, array $definition): static`
 
@@ -420,7 +378,7 @@ parameters declared in `params`, in order.
 
 ---
 
-### addInlineFunction() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L432)</small>
+### addInlineFunction() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L401)</small>
 
 `public function addInlineFunction(string $name, array $definition): static`
 
@@ -460,7 +418,7 @@ over one, which is all PHP's `isset()` accepts.
 
 ---
 
-### addDirective() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L477)</small>
+### addDirective() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L446)</small>
 
 `public function addDirective(string $keyword, callable $handler, Clarity\Engine\Directive|null $directive = null): static`
 
@@ -512,7 +470,7 @@ $engine->addDirective('cache_control', $leafHandler, Directive::inside('cache'))
 
 ---
 
-### addService() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L495)</small>
+### addService() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L464)</small>
 
 `public function addService(string $name, mixed $service): static`
 
@@ -537,7 +495,7 @@ locale stack) accessible both from closures that close over the object
 
 ---
 
-### hasService() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L504)</small>
+### hasService() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L473)</small>
 
 `public function hasService(string $name): bool`
 
@@ -556,7 +514,7 @@ Return true if a service with the given key has been registered.
 
 ---
 
-### getService() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L514)</small>
+### getService() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L483)</small>
 
 `public function getService(string $name): mixed`
 
@@ -579,7 +537,7 @@ Retrieve a previously registered service.
 
 ---
 
-### addFilter() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L568)</small>
+### addFilter() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L537)</small>
 
 `public function addFilter(string $name, callable $fn): static`
 
@@ -642,7 +600,7 @@ Template usage:
 
 ---
 
-### addFunction() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L584)</small>
+### addFunction() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L553)</small>
 
 `public function addFunction(string $name, callable $fn): static`
 
@@ -665,7 +623,7 @@ This is distinct from filters, which transform a piped value.
 
 ---
 
-### setLoader() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L596)</small>
+### setLoader() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L565)</small>
 
 `public function setLoader(Clarity\Template\TemplateLoader $loader): static`
 
@@ -684,7 +642,7 @@ Set a custom template loader, replacing the default FileLoader.
 
 ---
 
-### getLoader() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L609)</small>
+### getLoader() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L578)</small>
 
 `public function getLoader(): Clarity\Template\TemplateLoader`
 
@@ -698,7 +656,7 @@ has been set explicitly.
 
 ---
 
-### setCachePath() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L648)</small>
+### setCachePath() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L617)</small>
 
 `public function setCachePath(string $path): static`
 
@@ -717,7 +675,7 @@ Set the directory where compiled templates should be cached.
 
 ---
 
-### getCachePath() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L659)</small>
+### getCachePath() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L628)</small>
 
 `public function getCachePath(): string`
 
@@ -731,7 +689,7 @@ Get the currently configured cache directory.
 
 ---
 
-### setRevalidateFreq() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L681)</small>
+### setRevalidateFreq() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L650)</small>
 
 `public function setRevalidateFreq(int $seconds): static`
 
@@ -761,7 +719,7 @@ Applies per process. `clearCache()` and `invalidate()` take effect immediately.
 
 ---
 
-### getRevalidateFreq() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L692)</small>
+### getRevalidateFreq() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L661)</small>
 
 `public function getRevalidateFreq(): int`
 
@@ -775,7 +733,7 @@ How long a freshness verdict is reused for, in seconds.
 
 ---
 
-### flushCache() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L702)</small>
+### flushCache() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L671)</small>
 
 `public function flushCache(): static`
 
@@ -788,7 +746,7 @@ Flush all cached compiled templates.
 
 ---
 
-### render() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L753)</small>
+### render() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L722)</small>
 
 `public function render(string $view, array $vars = []): string`
 
@@ -849,7 +807,7 @@ $html = $engine->render('admin::dashboard', $data);
 
 ---
 
-### renderPartial() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L775)</small>
+### renderPartial() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L744)</small>
 
 `public function renderPartial(string $view, array $vars = []): string`
 
@@ -870,7 +828,7 @@ Render a partial view (without applying a layout) and return the output.
 
 ---
 
-### renderLayout() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L801)</small>
+### renderLayout() · <small>[🗎](../../vendor/sailantis/clarity-engine/src/ClarityEngineTrait.php#L770)</small>
 
 `public function renderLayout(string $layout, string $content, array $vars = []): string`
 
