@@ -23,7 +23,11 @@ class Cookie
      * canonical spelling, so normalising here keeps two cookies that differ only
      * in case from looking different in a captured response.
      */
-    private const SAMESITE = ['lax' => 'Lax', 'strict' => 'Strict', 'none' => 'None'];
+    private const SAMESITE = [
+        'lax'    => 'Lax',
+        'strict' => 'Strict',
+        'none'   => 'None'
+    ];
 
     protected string $name;
     protected mixed $value = null;
@@ -37,10 +41,10 @@ class Cookie
     /**
      * Whether this cookie needs a `Set-Cookie` on the response.
      */
-    protected bool $dirty = false;
+    protected bool $pending = false;
 
     /** Whether this cookie is queued for removal rather than for a value. */
-    protected bool $deletePending = false;
+    protected bool $pendingDelete = false;
 
     protected int $expires = 0;
     protected string $path = '/';
@@ -63,7 +67,12 @@ class Cookie
     // --- Factory Methods -----------------------------------------------------
 
     /**
-     * Create a new Cookie instance with the given parameters.
+     * Create a cookie written for the client — the `Set-Cookie` the response
+     * should emit.
+     *
+     * A cookie built through this factory is considered intentionally written,
+     * so it is queued for emission regardless of whether its value is ever set.
+     * Use {@see fromRequest()} for a cookie you only want to read.
      *
      * @param string $name The name of the cookie.
      * @param mixed $value The value of the cookie (optional).
@@ -73,7 +82,7 @@ class Cookie
      * @param bool $secure Whether the cookie should only be sent over HTTPS (optional).
      * @param bool $httpOnly Whether the cookie should be inaccessible to JavaScript (optional).
      * @param string $sameSite `SameSite` attribute: 'Lax', 'Strict' or 'None' (optional).
-     * @return static A new Cookie instance.
+     * @return static A new write-intent Cookie instance.
      */
     public static function create(
         string $name,
@@ -85,24 +94,50 @@ class Cookie
         bool $httpOnly = true,
         string $sameSite = ''
     ): static {
-        return new static($name, $value, $expires, $path, $domain, $secure, $httpOnly, $sameSite);
+        return new static($name, $value, $expires, $path, $domain, $secure, $httpOnly, $sameSite, true);
+    }
+
+    /**
+     * Create a cookie representing a value the client sent, for reading only.
+     *
+     * The cookie is seeded with `$rawValue` and does not queue a `Set-Cookie`
+     * until the application writes to it (`set()`, an attribute setter, or
+     * `delete()`), so reading a cookie never re-emits it.
+     *
+     * @param string $name The name of the cookie.
+     * @param string|null $rawValue The raw (still encrypted, if applicable) value from the request.
+     * @param int $expires Expiration timestamp (informational; used on write).
+     * @param string $path Path the cookie is scoped to (informational; used on write).
+     * @param string $domain Domain the cookie is scoped to (informational; used on write).
+     * @param bool $secure Whether the cookie is HTTPS-only (informational; used on write).
+     * @param bool $httpOnly Whether the cookie is inaccessible to JavaScript (informational; used on write).
+     * @param string $sameSite `SameSite` attribute (informational; used on write).
+     * @return static A new read-intent Cookie instance.
+     */
+    public static function fromRequest(
+        string $name,
+        ?string $rawValue = null,
+        int $expires = 0,
+        string $path = '/',
+        string $domain = '',
+        bool $secure = false,
+        bool $httpOnly = true,
+        string $sameSite = ''
+    ): static {
+        $cookie = new static($name, null, $expires, $path, $domain, $secure, $httpOnly, $sameSite, false);
+        return $cookie->setRaw($rawValue);
     }
 
     // --- Constructor ---------------------------------------------------------
 
     /**
-     * Create a new Cookie instance.
+     * The constructor is private: use {@see create()} for a cookie to write
+     * and {@see fromRequest()} for a cookie the client sent. The two differ only
+     * in whether the instance starts out pending.
      *
-     * @param string $name     Cookie name.
-     * @param mixed  $value    Initial value (null means "not yet loaded").
-     * @param int    $expires  Expiration timestamp (0 = session cookie).
-     * @param string $path     URL path scope.
-     * @param string $domain   Domain scope.
-     * @param bool   $secure   Send over HTTPS only.
-     * @param bool   $httpOnly Inaccessible to JavaScript.
-     * @param string $sameSite `SameSite` attribute: 'Lax', 'Strict' or 'None'.
+     * @param bool $pending Whether the cookie is queued for emission.
      */
-    public function __construct(
+    private function __construct(
         string $name,
         mixed $value = null,
         int $expires = 0,
@@ -110,7 +145,8 @@ class Cookie
         string $domain = '',
         bool $secure = false,
         bool $httpOnly = true,
-        string $sameSite = ''
+        string $sameSite = '',
+        bool $pending = false
     ) {
         $this->name = $name;
 
@@ -125,12 +161,11 @@ class Cookie
         $this->secure   = $secure;
         $this->httpOnly = $httpOnly;
 
-        // Normalised directly instead of through sameSite(): a cookie built by the
-        // factory is not yet queued, and sameSite() marks it dirty as an attribute
-        // change.
         if ($sameSite !== '') {
             $this->sameSite = self::normalizeSameSite($sameSite);
         }
+
+        $this->pending = $pending;
     }
 
     // --- Value Handling ------------------------------------------------------
@@ -151,11 +186,11 @@ class Cookie
             return $this->value;
         }
 
-        if ($this->rawValue === null) {
+        $raw = $this->rawValue;
+
+        if ($raw === null) {
             return $default;
         }
-
-        $raw = $this->rawValue;
 
         if ($this->encrypted) {
             $decrypted = $this->decrypt($raw);
@@ -186,8 +221,8 @@ class Cookie
         $this->value         = $value;
         $this->loaded        = true;
         $this->rawValue      = null;
-        $this->deletePending = false;
-        $this->dirty         = true;
+        $this->pendingDelete = false;
+        $this->pending       = true;
         return $this;
     }
 
@@ -206,27 +241,22 @@ class Cookie
         $this->rawValue      = $raw;
         $this->value         = null;
         $this->loaded        = false;
-        $this->deletePending = false;
-        $this->dirty         = false;
+        $this->pendingDelete = false;
+        $this->pending       = false;
         return $this;
     }
 
     /**
-     * Whether this cookie was written or modified in this request.
+     * Whether this cookie should be emitted in the response's `Set-Cookie` headers.
      *
-     * Used by {@see Cookies::applyTo()} so that reading a cookie never sends it.
+     * True for cookies created through {@see create()} and for any cookie that
+     * was written to (`set()`, an attribute setter, `delete()`). Pure reads —
+     * including encrypted ones configured via `encrypted()`/`key()` — stay false
+     * so a cookie that was only inspected is never re-sent.
      */
-    public function isDirty(): bool
+    public function isPending(): bool
     {
-        return $this->dirty;
-    }
-
-    /**
-     * Mark the cookie as already emitted, so a repeated drain cannot duplicate it.
-     */
-    public function markClean(): void
-    {
-        $this->dirty = false;
+        return $this->pending;
     }
 
     // --- Sending -------------------------------------------------------------
@@ -249,7 +279,7 @@ class Cookie
         $this->validateHeaderComponents();
 
         $header = $this->name . '=';
-        if ($this->deletePending) {
+        if ($this->pendingDelete) {
             $header .= '; Expires=Thu, 01 Jan 2012 00:00:00 GMT';
             $header .= '; Max-Age=0';
         } else {
@@ -325,8 +355,8 @@ class Cookie
      */
     public function delete(): static
     {
-        $this->deletePending = true;
-        $this->dirty         = true;
+        $this->pendingDelete = true;
+        $this->pending       = true;
 
         return $this;
     }
@@ -383,7 +413,7 @@ class Cookie
     public function expires(int $timestamp): static
     {
         $this->expires = $timestamp;
-        $this->dirty   = true;
+        $this->pending = true;
         return $this;
     }
 
@@ -395,8 +425,8 @@ class Cookie
      */
     public function path(string $path): static
     {
-        $this->path  = $path;
-        $this->dirty = true;
+        $this->path    = $path;
+        $this->pending = true;
         return $this;
     }
 
@@ -408,8 +438,8 @@ class Cookie
      */
     public function domain(string $domain): static
     {
-        $this->domain = $domain;
-        $this->dirty  = true;
+        $this->domain  = $domain;
+        $this->pending = true;
         return $this;
     }
 
@@ -421,8 +451,8 @@ class Cookie
      */
     public function secure(bool $state): static
     {
-        $this->secure = $state;
-        $this->dirty  = true;
+        $this->secure  = $state;
+        $this->pending = true;
         return $this;
     }
 
@@ -435,7 +465,7 @@ class Cookie
     public function httpOnly(bool $state): static
     {
         $this->httpOnly = $state;
-        $this->dirty    = true;
+        $this->pending  = true;
         return $this;
     }
 
@@ -461,7 +491,7 @@ class Cookie
         $this->sameSite = $sameSite === null || $sameSite === ''
             ? ''
             : self::normalizeSameSite($sameSite);
-        $this->dirty    = true;
+        $this->pending = true;
 
         return $this;
     }
@@ -579,7 +609,11 @@ class Cookie
 
     protected function decrypt(string $value): ?string
     {
-        return $this->registry()->decrypt($value, $this->resolveKey(), $this->associatedData());
+        return $this->registry()->decrypt(
+            $value,
+            $this->resolveKey(),
+            $this->associatedData()
+        );
     }
 
     /**

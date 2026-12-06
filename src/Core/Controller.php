@@ -5,6 +5,7 @@ use Azera\AppContext;
 use Azera\Db\DatabaseManager;
 use Azera\Http\Cookies;
 use Azera\Http\Request;
+use Azera\Http\Response;
 use Azera\Http\Session;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
@@ -145,6 +146,18 @@ abstract class Controller
 	public function intl(): \Azera\Localization\Intl
 	{
 		return $this->context()->intl();
+	}
+
+	/**
+	 * The pending response for this request.
+	 *
+	 * Sugar over `AppContext::response()`: mutate it to build the response the
+	 * framework will send, or return your own `Response` instead (which then
+	 * wins). Cookies queued here survive either way.
+	 */
+	public function response(): Response
+	{
+		return $this->context()->response();
 	}
 
 	/**

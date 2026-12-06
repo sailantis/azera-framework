@@ -53,13 +53,14 @@ class Cookies
      */
     public function cookie(string $name): Cookie
     {
-        return $this->cookies[$name] ??= $this->newCookie($name);
+        return $this->cookies[$name] ??= $this->newRequestCookie($name);
     }
 
     /**
      * Create and register a new {@see Cookie} with the given parameters.
      *
-     * The cookie is not sent until {@see applyTo()} drains the jar.
+     * The cookie is written with the intent to be sent, so it is queued in the
+     * jar and emitted on the response.
      *
      * @param string $name     Cookie name.
      * @param mixed  $value    Cookie value.
@@ -81,10 +82,50 @@ class Cookies
         bool $httpOnly = true,
         string $sameSite = ''
     ): Cookie {
-        $cookie = $this->newCookie($name, $expires, $path, $domain, $secure, $httpOnly, $sameSite);
-        $cookie->set($value);
+        return $this->cookies[$name] = Cookie::create(
+            $name,
+            $value,
+            $expires,
+            $path,
+            $domain,
+            $secure,
+            $httpOnly,
+            $sameSite
+        );
+    }
 
-        return $this->cookies[$name] = $cookie;
+    /**
+     * Add a cookie to the jar.
+     *
+     * The cookie is stored as-is; serialization happens when the response reads
+     * its headers, so a broken cookie does not fail here. Build the cookie with
+     * {@see Cookie::fromRequest()} to keep it read-only — a jar entry does not
+     * make it emit.
+     *
+     * @param Cookie $cookie The cookie to queue.
+     */
+    public function add(Cookie $cookie): Cookie
+    {
+        $this->cookies[$cookie->name()] = $cookie;
+        return $cookie;
+    }
+
+    /**
+     * Merge cookies from another jar into this one.
+     *
+     * @param Cookies $source The source jar to merge from.
+     * @param bool    $overwrite Whether to overwrite existing cookies in this jar.
+     */
+    public function merge(Cookies $source, bool $overwrite = false): void
+    {
+        if ($source === $this) {
+            return;
+        }
+        foreach ($source->cookies as $name => $cookie) {
+            if ($overwrite || ($this->cookies[$name] ?? null) === null) {
+                $this->cookies[$name] = $cookie;
+            }
+        }
     }
 
     /**
@@ -97,7 +138,7 @@ class Cookies
      */
     public function delete(string $name): void
     {
-        $cookie = $this->cookies[$name] ?? $this->newCookie($name);
+        $cookie = $this->cookies[$name] ?? $this->newRequestCookie($name);
 
         $this->cookies[$name] = $cookie->delete();
     }
@@ -105,49 +146,60 @@ class Cookies
     /**
      * Drop every queued cookie so this response carries none.
      *
-     * The counterpart to the automatic drain: writing a cookie and then deciding the
-     * response should not carry it (a 304, an error path) needs an off switch.
+     * The counterpart to read-time emission: writing a cookie and then deciding
+     * the response should not carry it (a 304, an error path) needs an off
+     * switch.
      *
      * Reading is unaffected — the incoming values live on the {@see Request}, not in
      * this jar — so `clear()` only stops *emission*.
      */
     public function clear(): void
     {
-        foreach ($this->cookies as $cookie) {
-            $cookie->markClean();
-        }
-
         $this->cookies = [];
     }
 
     /**
-     * Write the cookies that changed in this request onto the response.
+     * Queue the jar's pending cookies onto another response.
      *
-     * Only dirty cookies are emitted: a cookie the application merely read must not
-     * come back as a `Set-Cookie`. The dirty flag is cleared afterwards, so calling
-     * this twice in one request cannot duplicate a header.
+     * The jar is copied into the response's jar; the source jar is NOT emptied.
+     * Only cookies that were written (directly, or by an attribute change) are
+     * queued. New code should use `$response->cookies()` or `$response->addCookie()`
+     * directly instead of moving cookies between jars.
      *
-     * Returns the same instance so a caller can chain it, and so
-     * `Dispatcher::finalize()` can simply `return` the result.
+     * @deprecated Since 0.8 the jar normally belongs to the response it emits on;
+     *             prefer `$response->cookies()` or `$response->addCookie()`.
      */
     public function applyTo(Response $response): Response
     {
         foreach ($this->cookies as $cookie) {
-            if ($cookie->isDirty()) {
-                $response->addCookie($cookie);
+            $response->addCookie($cookie);
+        }
+        return $response;
+    }
+
+    /**
+     * Get all cookies as an array.
+     *
+     * @return list<Cookie>
+     */
+    public function pending(): array
+    {
+        $pending = [];
+        foreach ($this->cookies as $cookie) {
+            if ($cookie->isPending()) {
+                $pending[] = $cookie;
             }
         }
-
-        return $response;
+        return $pending;
     }
 
     /**
      * Build a cookie already loaded with the value the client sent.
      *
-     * The incoming value is attached with {@see Cookie::setRaw()} so the cookie
-     * starts clean: it is readable but not pending.
+     * Read-intent by construction, so it never emits on its own; it starts
+     * clean and becomes pending only when the application writes to it.
      */
-    private function newCookie(
+    private function newRequestCookie(
         string $name,
         int $expires = 0,
         string $path = '/',
@@ -156,9 +208,16 @@ class Cookies
         bool $httpOnly = true,
         string $sameSite = ''
     ): Cookie {
-        $rawValue = $this->request?->cookie($name);
-
-        return (new Cookie($name, null, $expires, $path, $domain, $secure, $httpOnly, $sameSite))
-            ->setRaw(is_string($rawValue) ? $rawValue : null);
+        return Cookie::fromRequest(
+            $name,
+            $this->request?->cookie($name),
+            $expires,
+            $path,
+            $domain,
+            $secure,
+            $httpOnly,
+            $sameSite
+        );
     }
+
 }

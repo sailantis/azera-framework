@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`Kernel` is the documented entry point.** The README and `azera-app` skeleton now
+  use it for routing, 404/405 responses, and exception handling. Manual `match()` /
+  `dispatch()` remains public and is used by tests. Handler examples now use classes,
+  since anonymous classes do not capture `$ctx`.
+- **Responses are stored on the request context.** `AppContext::response()` lazily
+  creates a per-request response that `Dispatcher` and `Kernel` populate or replace
+  with the action's returned response. A `null` result defaults to `204 No Content`;
+  returning a `Response` short-circuits the pipeline. Pending headers and status are
+  preserved, and queued cookies accompany the sent response. `Controller::response()`
+  exposes the pending response.
+- **Cookie emission follows write intent.** `Cookie::create()` creates a writable
+  cookie; `Cookie::fromRequest()` creates a read-only one. Request cookies, including
+  decrypted cookies, are not re-sent unless modified by a setter or `delete()`.
+  `Cookies::applyTo()` is deprecated. `AppContext::finalizeResponse()` selects the
+  pipeline response, pending response, or a new `204`; queued cookies are attached to
+  the selected response, merging by name when needed. Dispatcher and Kernel call `AppContext::finalizeResponse()` automatically.
+
 ## [0.7.0] - 2026-12-02
 
 Install with `composer require`. This **minor** release requires

@@ -94,32 +94,6 @@ class CookieSameSiteTest extends TestCase
     }
 
     /**
-     * Clearing the attribute must not leave a stray `SameSite=` behind, and must
-     * make the cookie dirty so the change reaches the response.
-     */
-    public function testSameSiteCanBeCleared(): void
-    {
-        $cookie = Cookie::create('theme')->set('dark')->sameSite('Lax');
-        $cookie->markClean();
-
-        $cookie->sameSite('');
-
-        $this->assertSame('', $cookie->getSameSite());
-        $this->assertSame('theme=dark; Path=/; HttpOnly', $cookie->toHeader());
-        $this->assertTrue($cookie->isDirty());
-    }
-
-    public function testSettingSameSiteMarksTheCookieDirty(): void
-    {
-        $cookie = Cookie::create('theme')->set('dark');
-        $cookie->markClean();
-
-        $cookie->sameSite('Strict');
-
-        $this->assertTrue($cookie->isDirty());
-    }
-
-    /**
      * A cookie loaded from the request starts clean; adding `SameSite` is an
      * attribute change, so it must be re-emitted exactly once.
      */

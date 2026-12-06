@@ -64,7 +64,8 @@ All helpers delegate to `AppContext` and are available anywhere inside the contr
 | `$this->request()` | `Azera\Http\Request`                                        |
 | `$this->view()`    | `Azera\Core\ViewEngine`                                     |
 | `$this->session()` | `Azera\Http\Session` or `null`                              |
-| `$this->cookies()` | `Azera\Http\Cookies` — set cookies; emitted on the response |
+| `$this->cookies()` | `Azera\Http\Cookies` — queue cookies; written ones are emitted on the response |
+| `$this->response()` | `Azera\Http\Response` — the request's pending response; mutate it directly |
 | `$this->flash()` | `Azera\Http\Flash` — one-request messages                  |
 | `$this->translator()` | `Azera\Localization\Translator` — translation service    |
 | `$this->intl()`    | `Azera\Localization\Intl` — locale-aware formatting          |
@@ -89,15 +90,36 @@ See [Localization](12-LOCALIZATION.md).
 
 ## Returning Responses
 
-The `Dispatcher` converts controller return values into HTTP responses:
+The `Dispatcher` maps controller return values to HTTP responses:
 
-| Return type                  | Response produced                        |
-| ---------------------------- | ---------------------------------------- |
-| `Azera\Http\Response`        | sent as-is                               |
-| `array` / `JsonSerializable` | `200 application/json`                   |
-| `string`                     | `200 text/html`                          |
-| `int`                        | status-only response (e.g. `return 403`) |
-| `null`                       | `204 No Content`                         |
+| Return type | Response |
+| --- | --- |
+| `Azera\Http\Response` | Returned as-is; queued cookies are merged |
+| `array` / `JsonSerializable` | `200` with a JSON body |
+| `string` | `200` with an HTML body |
+| `int` | Status-only response, such as `403` |
+| `null` | Pending response, if opened with `$this->response()`; otherwise `204 No Content` |
+
+An action can mutate the request's pending response through `$this->response()`.
+Middleware and the action share this object; returning `null` sends it:
+
+```php
+use Azera\Http\Response;
+
+class ExportController extends Controller
+{
+    public function exportAction(): ?Response
+    {
+        $this->response()
+            ->setHeader('Content-Disposition', 'attachment; filename="export.csv"')
+            ->setBody($this->buildCsv());
+
+        return null; // send the pending response
+    }
+}
+```
+
+Cookies queued through `$this->cookies()` (or directly on the pending response's own jar) travel with whichever response is sent. If a handler returns its own `Response`, the queued cookies are merged into it; the returned response's own cookies win on a name clash, and its status, headers and body are used as-is. Reading a cookie never re-emits it.
 
 ```php
 use Azera\Http\Response;

@@ -28,6 +28,7 @@ A lightweight, fast PHP framework for building modern Web applications and CLI t
 - **Router** - Fast pattern matching with named routes, parameter validation, and middleware support
 - **Controllers** - Clean action-based controllers with dependency injection
 - **Dispatcher** - Flexible request dispatching with middleware pipeline
+- **Kernel** - Coordinates routing and dispatch, handles 404/405/500 responses and uncaught exceptions, and returns responses without writing output
 - **ViewEngine** - Clarity template engine with auto-escaping, template inheritance, and a filter pipeline. Other engines can be used as well, including Twig, Plates, and plain PHP templates.
 
 ### Database & ORM
@@ -105,9 +106,8 @@ composer require sailantis/azera-framework
 require_once __DIR__ . '/vendor/autoload.php';
 
 use Azera\AppContext;
+use Azera\Core\Kernel;
 use Azera\Db\Database;
-use Azera\Http\Response;
-use Azera\Core\Router;
 
 // AppContext holds shared services: database connections, the request,
 // the view engine, and the dispatcher.
@@ -119,19 +119,27 @@ $ctx->dbManager()->set('default',
 );
 
 // Routing: named parameters become action arguments.
-$router = $ctx->router();
-$router->add('GET', '/hello/{name}', 'IndexController::helloAction');
+$ctx->router()->add('GET', '/hello/{name}', 'IndexController::helloAction');
 
-// Match and dispatch
-$path = $ctx->request()->path();
-$method = $ctx->request()->method();
-$route = $router->match($path, $method);
+// The Kernel matches, dispatches, and answers 404 / 405 / uncaught exceptions.
+// The kernel returns a response object, which you then send to the client.
+$ctx->kernel()->handle($ctx->request())->send();
+```
 
-if ($route === null) {
-    $response = Response::status(404);
-} else {
-    $response = $ctx->dispatcher()->dispatch($route);
-}
+`Router::match()` and `Dispatcher::dispatch()` remain public if you would rather
+wire the two yourself — you then own the 404, 405 and error responses:
+
+```php
+use Azera\AppContext;
+use Azera\Http\Response;
+
+$ctx     = AppContext::instance();
+$request = $ctx->request();
+$route   = $ctx->router()->match($request->path(), $request->method());
+
+$response = $route === null
+    ? Response::text("404 Not Found\n", 404)
+    : $ctx->dispatcher()->dispatch($route);
 
 $response->send();
 ```
@@ -452,6 +460,79 @@ $stripe = $ctx->get(App\Services\StripeService::class);
 ```
 
 Registered callables are zero-argument lazy factories: executed on first lookup, cached for the request lifecycle. Unregistered class names are auto-wired via reflection.
+
+### Request Kernel
+
+`Kernel` matches and dispatches requests, and handles missing routes, method
+mismatches (`405` with `Allow`), and uncaught exceptions. It returns responses
+without writing output, so it works with both PHP-FPM and resident workers.
+
+```php
+use Azera\AppContext;
+
+$ctx = AppContext::instance();
+
+(new \Azera\Core\Kernel($ctx))->handle($ctx->request())->send();
+```
+
+`AppContext` provides both policies to every transport. Implement them as classes
+such as `app/Support/NotFoundHandler.php` and `app/Support/ErrorHandler.php`:
+
+```php
+<?php
+namespace App\Support;
+
+use Azera\Core\NotFoundHandlerInterface;
+use Azera\Http\Request;
+use Azera\Http\Response;
+
+final class NotFoundHandler implements NotFoundHandlerInterface
+{
+    public function for(Request $request): Response
+    {
+        return Response::html('<h1>Not here</h1>', 404);
+    }
+}
+```
+
+```php
+<?php
+namespace App\Support;
+
+use Azera\AppContext;
+use Azera\Core\ErrorHandlerInterface;
+use Azera\Http\Request;
+use Azera\Http\Response;
+use Throwable;
+
+final class ErrorHandler implements ErrorHandlerInterface
+{
+    public function __construct(private readonly AppContext $ctx) {}
+
+    public function for(Throwable $error, Request $request): Response
+    {
+        $this->ctx->logger()->error($error->getMessage());
+
+        return Response::text("500 Internal Server Error\n", 500);
+    }
+}
+```
+
+Register the handlers during bootstrap so entry points and workers share them:
+
+```php
+use Azera\Core\ErrorHandlerInterface;
+use Azera\Core\NotFoundHandlerInterface;
+
+$ctx->set(NotFoundHandlerInterface::class, new App\Support\NotFoundHandler());
+$ctx->set(ErrorHandlerInterface::class, new App\Support\ErrorHandler($ctx));
+```
+
+Use named classes when a handler needs `$ctx`; anonymous classes do not capture
+that variable automatically.
+
+Defaults return a plain 404 (`PlainNotFoundHandler`) and a 500 with no details
+(`PlainErrorHandler`). See [MVC Routing](docs/02-CORE-ROUTING.md#handling-a-request-the-kernel).
 
 ### Middleware Pipeline
 

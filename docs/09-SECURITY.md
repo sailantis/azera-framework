@@ -196,9 +196,22 @@ emitting the attribute. `getSameSite()` reports the value in effect.
 
 ### How `Set-Cookie` reaches the response
 
-The response is the only source of `Set-Cookie` headers. `Dispatcher` drains the cookie jar into each response it returns. Only cookies that were **written or modified** are included.
+`Set-Cookie` headers come from the response. Queued cookies on the pending response or
+shared jar accompany the response that is sent. Only **written or modified** cookies are
+included; reading one, such as `$ctx->cookies()->get('theme')`, does not emit a header.
 
-Changing an attribute re-sends the existing value with the updated attributes, which allows a cookie to be renewed:
+When a controller returns a `Response`, queued shared-jar cookies are merged into it.
+Its own cookies take precedence on name conflicts, and its status, headers, and body are
+preserved. If there is no returned or pending response, the result is `204 No Content`
+with any queued cookies.
+
+A cookie is queued by creating it with `Cookie::create()` or writing to it with `->set()`,
+an attribute setter (`expires()`, `secure()`, `sameSite()`, …), or `delete()`. A cookie
+from `$ctx->cookies()->cookie('x')` is seeded from the request and is not emitted until
+written to.
+
+Changing an attribute re-sends the cookie's value with the new attributes, allowing it to
+be renewed:
 
 ```php
 // Queue a cookie for the response; no explicit response handling is needed.
@@ -225,7 +238,9 @@ $response->addHeader('Set-Cookie', Cookie::create('theme')->set('dark')->toHeade
 | `set(mixed $value): static`                          | Set the cookie value                        |
 | `value(mixed $default = null): mixed`                | Read the current value (decrypts if needed) |
 | `toHeader(): string`                                 | The `Set-Cookie` line for this cookie       |
-| `isDirty(): bool`                                    | Whether it was written since the last emit  |
+| `isPending(): bool`                                  | Whether the cookie is queued for emission    |
+| `create(...): static`                                | Create a write-intent cookie (queued)       |
+| `fromRequest(...): static`                          | Create a read-intent cookie (not queued)    |
 | `encrypted(bool $state = true): static`              | Enable/disable authenticated encryption     |
 | `key(?string $key): static`                          | Encryption key (**required** — no default)  |
 | `cipher(?string $cipher): static`                    | Pin a provider id (`null` = automatic)      |

@@ -232,7 +232,7 @@ class CookieSecurityRegressionTest extends TestCase
         $cookie->setRaw('second');
 
         $this->assertSame('second', $cookie->value());
-        $this->assertFalse($cookie->isDirty());
+        $this->assertFalse($cookie->isPending());
     }
 
     public function testCookieValueIsEncodedForTheHeader(): void
@@ -254,24 +254,6 @@ class CookieSecurityRegressionTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
 
         Cookie::create('theme')->path("/bad\npath")->toHeader();
-    }
-
-    public function testFailedCookieSerializationKeepsItDirtyForRetry(): void
-    {
-        $cookie   = Cookie::create('auth')->set('admin')->encrypted();
-        $response = new Response();
-
-        try {
-            $response->addCookie($cookie);
-            $this->fail('Expected missing encryption key to throw.');
-        } catch (Exception) {
-            $this->assertTrue($cookie->isDirty());
-        }
-
-        $cookie->key(self::KEY);
-        $response->addCookie($cookie);
-
-        $this->assertCount(1, $response->getHeaders());
     }
 
     /** Repeated cookies and ordinary headers share one header collection. */

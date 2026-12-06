@@ -304,25 +304,37 @@ Both live on `AppContext`, so the same policy serves FPM, RoadRunner and Volucer
 without each entry point carrying a copy:
 
 ```php
+use Azera\AppContext;
 use Azera\Core\ErrorHandlerInterface;
 use Azera\Core\NotFoundHandlerInterface;
 use Azera\Http\Request;
 use Azera\Http\Response;
+use Throwable;
 
-$ctx->set(NotFoundHandlerInterface::class, new class implements NotFoundHandlerInterface {
+final class NotFoundHandler implements NotFoundHandlerInterface
+{
     public function for(Request $request): Response
     {
         return Response::html('<h1>Not here</h1>', 404);
     }
-});
+}
 
-$ctx->set(ErrorHandlerInterface::class, new class implements ErrorHandlerInterface {
+final class ErrorHandler implements ErrorHandlerInterface
+{
+    public function __construct(private readonly AppContext $ctx) {}
+
     public function for(Throwable $error, Request $request): Response
     {
-        $ctx->logger()->error($error->getMessage());   // where logging belongs
+        $this->ctx->logger()->error($error->getMessage());   // where logging belongs
+
         return Response::text("500 Internal Server Error\n", 500);
     }
-});
+}
+
+$ctx = AppContext::instance();
+
+$ctx->set(NotFoundHandlerInterface::class, new NotFoundHandler());
+$ctx->set(ErrorHandlerInterface::class, new ErrorHandler($ctx));
 ```
 
 Defaults are `PlainNotFoundHandler` (a bare 404) and `PlainErrorHandler` (a bare 500
@@ -337,10 +349,13 @@ to be answered by a 404 policy.
 
 | Situation | Response |
 | --- | --- |
-| route matched | the dispatcher's response |
+| route matched | the dispatcher's response (the pending response, or the `Response` a pipeline returned) |
 | path matches no route | `NotFoundHandlerInterface` |
 | path exists, method does not | `405` + `Allow`, from `Router::allowedMethods()` |
 | anything thrown | `ErrorHandlerInterface` |
+
+In the 405 and 404/500 cases the final response goes through the same `finalizeResponse()`
+merge, so cookies queued on the pending response before the error are preserved.
 
 `dd()` in halt mode is passed through rather than treated as a failure: its rendered
 dump is the response, and the worker is what wraps it.

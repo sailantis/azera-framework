@@ -74,13 +74,14 @@ sending the cookie. The cookie is loaded with the incoming value, so
 
 ---
 
-### set() · <small>[🗎](../../src/Http/Cookies.php#L74)</small>
+### set() · <small>[🗎](../../src/Http/Cookies.php#L75)</small>
 
 `public function set(string $name, mixed $value, int $expires = 0, string $path = '/', string $domain = '', bool $secure = false, bool $httpOnly = true, string $sameSite = ''): Azera\Http\Cookie`
 
 Create and register a new [`Cookie`](Http_Cookie.md) with the given parameters.
 
-The cookie is not sent until `applyTo()` drains the jar.
+The cookie is written with the intent to be sent, so it is queued in the
+jar and emitted on the response.
 
 **Parameters**
 
@@ -103,7 +104,51 @@ The cookie is not sent until `applyTo()` drains the jar.
 
 ---
 
-### delete() · <small>[🗎](../../src/Http/Cookies.php#L98)</small>
+### add() · <small>[🗎](../../src/Http/Cookies.php#L107)</small>
+
+`public function add(Azera\Http\Cookie $cookie): Azera\Http\Cookie`
+
+Add a cookie to the jar.
+
+The cookie is stored as-is; serialization happens when the response reads
+its headers, so a broken cookie does not fail here. Build the cookie with
+[`Cookie::fromRequest()`](Http_Cookie.md#fromrequest) to keep it read-only — a jar entry does not
+make it emit.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$cookie` | [Cookie](Http_Cookie.md) | - | The cookie to queue. |
+
+**Return value**
+
+- Type: [Cookie](Http_Cookie.md)
+
+
+---
+
+### merge() · <small>[🗎](../../src/Http/Cookies.php#L119)</small>
+
+`public function merge(Azera\Http\Cookies $source, bool $overwrite = false): void`
+
+Merge cookies from another jar into this one.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$source` | [Cookies](Http_Cookies.md) | - | The source jar to merge from. |
+| `$overwrite` | bool | `false` | Whether to overwrite existing cookies in this jar. |
+
+**Return value**
+
+- Type: `void`
+
+
+---
+
+### delete() · <small>[🗎](../../src/Http/Cookies.php#L136)</small>
 
 `public function delete(string $name): void`
 
@@ -125,14 +170,15 @@ Works for a cookie that was never registered, and does not depend on
 
 ---
 
-### clear() · <small>[🗎](../../src/Http/Cookies.php#L114)</small>
+### clear() · <small>[🗎](../../src/Http/Cookies.php#L153)</small>
 
 `public function clear(): void`
 
 Drop every queued cookie so this response carries none.
 
-The counterpart to the automatic drain: writing a cookie and then deciding the
-response should not carry it (a 304, an error path) needs an off switch.
+The counterpart to read-time emission: writing a cookie and then deciding
+the response should not carry it (a 304, an error path) needs an off
+switch.
 
 Reading is unaffected — the incoming values live on the [`Request`](Http_Request.md), not in
 this jar — so `clear()` only stops *emission*.
@@ -144,18 +190,19 @@ this jar — so `clear()` only stops *emission*.
 
 ---
 
-### applyTo() · <small>[🗎](../../src/Http/Cookies.php#L133)</small>
+### applyTo() · <small>[🗎](../../src/Http/Cookies.php#L169)</small>
 
 `public function applyTo(Azera\Http\Response $response): Azera\Http\Response`
 
-Write the cookies that changed in this request onto the response.
+Queue the jar's pending cookies onto another response.
 
-Only dirty cookies are emitted: a cookie the application merely read must not
-come back as a `Set-Cookie`. The dirty flag is cleared afterwards, so calling
-this twice in one request cannot duplicate a header.
+The jar is copied into the response's jar; the source jar is NOT emptied.
+Only cookies that were written (directly, or by an attribute change) are
+queued. New code should use `$response->cookies()` or `$response->addCookie()`
+directly instead of moving cookies between jars.
 
-Returns the same instance so a caller can chain it, and so
-`Dispatcher::finalize()` can simply `return` the result.
+**Deprecated**: Since 0.8 the jar normally belongs to the response it emits on;
+prefer `$response->cookies()` or `$response->addCookie()`.
 
 **Parameters**
 
@@ -166,6 +213,19 @@ Returns the same instance so a caller can chain it, and so
 **Return value**
 
 - Type: [Response](Http_Response.md)
+
+
+---
+
+### pending() · <small>[🗎](../../src/Http/Cookies.php#L182)</small>
+
+`public function pending(): array`
+
+Get all cookies as an array.
+
+**Return value**
+
+- Type: `array`
 
 
 

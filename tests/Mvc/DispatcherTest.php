@@ -145,6 +145,14 @@ class RoutingStateController extends Controller
 
 class DispatcherTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        // Each test gets a fresh context: the framework registers request-scoped
+        // state (including the pending response) in a singleton, so a stale
+        // instance leaks its status/body into the next dispatch.
+        AppContext::reset();
+    }
+
     private function routeWithOverride(string $controllerClass, string $action, array $params = [], array $groups = []): array
     {
         $pos        = strrpos($controllerClass, '\\');
@@ -183,30 +191,40 @@ class DispatcherTest extends TestCase
 
     public function testReturnTypeConversions(): void
     {
+        // Each dispatch here is a separate request, so clear the request scope
+        // between them; otherwise the pending response from the previous leg
+        // is still registered and its state leaks into the next assertion.
+        $fresh = fn() => AppContext::instance()->clearRequestScope();
+
         $disp = new Dispatcher();
 
         // response passthrough
         $res = $disp->dispatch($this->routeWithOverride(DTResponseController::class, 'act'));
+        $fresh();
         $this->assertInstanceOf(Response::class, $res);
         $this->assertEquals('response', $this->responseBody($res));
         $this->assertEquals('text/plain; charset=utf-8', $this->responseHeader($res, 'Content-Type'));
 
         // string -> text
         $res = $disp->dispatch($this->routeWithOverride(DTStringController::class, 'act'));
+        $fresh();
         $this->assertInstanceOf(Response::class, $res);
         $this->assertEquals('hello', $this->responseBody($res));
         $this->assertEquals('text/html; charset=utf-8', $this->responseHeader($res, 'Content-Type'));
 
         // array -> json
         $res = $disp->dispatch($this->routeWithOverride(DTArrayController::class, 'act'));
+        $fresh();
         $this->assertEquals('application/json', $this->responseHeader($res, 'Content-Type'));
         $this->assertEquals(json_encode(['a' => 1], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $this->responseBody($res));
 
         // int -> status
         $res = $disp->dispatch($this->routeWithOverride(DTIntController::class, 'act'));
+        $fresh();
         $this->assertEquals(201, $this->responseStatus($res));
 
         // null -> 204
+        $fresh();
         $res = $disp->dispatch($this->routeWithOverride(DTNullController::class, 'act'));
         $this->assertEquals(204, $this->responseStatus($res));
     }
@@ -293,6 +311,10 @@ class DispatcherTest extends TestCase
         ]);
 
         $this->assertEquals('dynamic', $this->responseBody($res));
+
+        // The two dispatches are two requests; without a scope reset the pending
+        // response from the first would be reused and its Content-Type would stick.
+        AppContext::instance()->clearRequestScope();
 
         $res = $disp->dispatch([
             'vars' => [

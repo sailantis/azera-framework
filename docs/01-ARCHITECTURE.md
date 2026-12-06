@@ -24,6 +24,7 @@ Built-in lazy service accessors:
 | ------------- | --------------------------------------------------------------------------------- |
 | `request()`   | `Azera\Http\Request`                                                              |
 | `view()`      | `Azera\Core\ViewEngine`                                                           |
+| `response()`  | `Azera\Http\Response` — the pending response for this request; see the response lifecycle below |
 | `session()`   | `Azera\Http\Session\|null`                                                        |
 | `cookies()`   | `Azera\Http\Cookies` — reads via `request()->cookies()`, emits what was written |
 | `dbManager()` | `Azera\Db\DatabaseManager`                                                        |
@@ -74,6 +75,19 @@ HTTP Request
 ```
 
 For controller return-value mapping, see [Controllers & Views](03-CONTROLLERS-VIEWS.md#returning-responses).
+
+## Response lifecycle
+
+Each request has one pending response. The dispatcher maps action results onto it, and
+`AppContext::finalizeResponse()` selects the response to send and merges queued cookies.
+
+1. Middleware, controllers, and services can update the request's pending response through `$ctx->response()`.
+2. `Dispatcher` maps the action result: `null` leaves it unchanged, a `Response` short-circuits the pipeline, and a scalar or array is applied with `fillWith()`.
+3. `Dispatcher` supplies responses for matched routes and automatic `204` OPTIONS; `Kernel` supplies 404, 405, and error responses.
+4. `AppContext::finalizeResponse()` selects the pipeline response, then the pending response, or a bare `204` if neither exists. It merges cookies queued through `$ctx->cookies()` into the selected response; that response's own jar takes precedence on name conflicts.
+
+This single merge point preserves middleware cookies even when the action does not update the response, and avoids finalizing the action's response more than once.
+
 For the 404/405/500 policy the Kernel owns, see [MVC Routing](02-CORE-ROUTING.md#handling-a-request-the-kernel).
 
 ## Data Flow

@@ -87,8 +87,8 @@ class Bootstrap implements BootstrapProvider
 }
 ```
 
-Call the provider from [public/index.php](../public/index.php), then match and
-dispatch the request:
+Call the provider from [public/index.php](../public/index.php), then hand the
+request to the Kernel:
 
 ```php
 <?php
@@ -96,16 +96,19 @@ require_once __DIR__ . '/../vendor/autoload.php';
 
 (new \App\Bootstrap())->boot();
 
-// Optional: the Kernel adds the 404/405/500 policy and an error boundary.
-// Without it, an uncaught exception is a fatal error under FPM.
+// The Kernel matches, dispatches, and answers 404, 405 and uncaught exceptions.
 $ctx = \Azera\AppContext::instance();
-(new \Azera\Core\Kernel($ctx))->handle($ctx->request())->send();
+$ctx->kernel()->handle()->send();
 ```
 
 The same three lines work unchanged in a RoadRunner or Volucer worker, because the
 Kernel never writes output — a worker reads the response through its getters.
 
-If you would rather wire it yourself, `match()` + `dispatch()` remain public:
+Without the Kernel, uncaught exceptions remain fatal under FPM, and each entry
+point must provide its own 404, 405 and 500 responses.
+
+For manual routing, call the public `match()` and `dispatch()` methods and handle
+those responses yourself:
 
 ```php
 $ctx     = \Azera\AppContext::instance();

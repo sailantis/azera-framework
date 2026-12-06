@@ -22,6 +22,13 @@ class KernelController extends Controller
         return Response::text('ok');
     }
 
+    public function queuesCookieAndReturnsStringAction(): string
+    {
+        $this->cookies()->set('flavour', 'oatmeal');
+
+        return 'cookie set';
+    }
+
     public function explodesAction(): Response
     {
         throw new RuntimeException('boom with a secret: password=hunter2');
@@ -39,6 +46,15 @@ class KernelController extends Controller
         $this->cookies()->set('flavour', 'oatmeal');
 
         return Response::text('set');
+    }
+
+    public function pendingAction(): ?Response
+    {
+        $this->response()
+            ->setHeader('X-Pending', 'yes')
+            ->setBody('from pending');
+
+        return null;
     }
 }
 
@@ -313,7 +329,8 @@ class KernelTest extends TestCase
         $ctx = $this->context();
         $ctx->router()->get('/cookie', 'KernelController::setsCookieAction');
 
-        // Dispatcher::finalize() already drained the jar; the Kernel drains it again.
+        // The pipeline's response carries the jar; the Kernel must not re-add
+        // the Set-Cookie header when it hands the response to the worker.
         $response = (new Kernel($ctx))->handle($this->request('/cookie'));
 
         $lines = array_filter(
@@ -322,6 +339,39 @@ class KernelTest extends TestCase
         );
 
         $this->assertCount(1, $lines);
+    }
+
+    public function testCookiesSurviveWhenHandlerReturnsAPlainString(): void
+    {
+        // The controller action is a plain `string`-returning method; Azera wraps
+        // it in Response::html() before the Kernel sees it. A jar queued during
+        // the action must still be drained onto the outgoing response, not lost
+        // because the pipeline produced a different Response object.
+        $ctx = $this->context();
+        $ctx->router()->get('/queue', 'KernelController::queuesCookieAndReturnsStringAction');
+
+        $response = (new Kernel($ctx))->handle($this->request('/queue'));
+
+        $this->assertSame(200, $response->getStatus());
+        $this->assertStringContainsString(
+            'flavour=oatmeal',
+            implode("\n", $response->getHeaderValues('Set-Cookie')),
+        );
+    }
+
+    public function testPendingResponseIsSentWhenHandlerReturnsNull(): void
+    {
+        // $this->response() lets a handler opt into the shared pending response
+        // instead of returning one; headers written to it must survive the trip
+        // through the pipeline.
+        $ctx = $this->context();
+        $ctx->router()->get('/pending', 'KernelController::pendingAction');
+
+        $response = (new Kernel($ctx))->handle($this->request('/pending'));
+
+        $this->assertSame(200, $response->getStatus());
+        $this->assertSame('from pending', $response->getBody());
+        $this->assertSame('yes', $response->getHeader('x-pending'));
     }
 
     // -------------------------------------------------------------------------

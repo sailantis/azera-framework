@@ -42,7 +42,7 @@ getters; only the FPM entry point calls `send()` on what this returns.
 
 ### handle() · <small>[🗎](../../src/Core/Kernel.php#L58)</small>
 
-`public function handle(Azera\Http\Request $request): Azera\Http\Response`
+`public function handle(Azera\Http\Request|null $request = null): Azera\Http\Response`
 
 Handle one request and return the response to send.
 
@@ -61,7 +61,7 @@ wants diagnostics replaces that default; it does not disable the boundary.
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `$request` | [Request](Http_Request.md) | - |  |
+| `$request` | [Request](Http_Request.md)\|null | `null` |  |
 
 **Return value**
 

@@ -24,6 +24,7 @@ use Azera\Event\NullEventDispatcher;
 use Azera\Http\Cookies;
 use Azera\Http\Flash;
 use Azera\Http\Request as HttpRequest;
+use Azera\Http\Response;
 use Azera\Http\Session;
 use Azera\Lifecycle\RequestScoped;
 use Azera\Localization\Intl;
@@ -53,20 +54,17 @@ class AppContext
             CacheInterface::class           => fn() => new NullCache(),
             Config::class                   => fn() => new Config(),
             Cookies::class                  => fn() => new Cookies($this->request()),
+            Response::class                 => fn() => new Response(200, [], '', $this->cookies()),
             DatabaseManager::class          => fn() => new DatabaseManager(),
             Dispatcher::class               => fn() => new Dispatcher(),
             ErrorHandlerInterface::class    => fn() => new PlainErrorHandler(),
             EventDispatcherInterface::class => fn() => new NullEventDispatcher(),
             EntityManager::class            => fn() => new EntityManager($this->heap()),
-            // Built per request. The session is resolved lazily: a middleware that
-            // touches the bag before SessionMiddleware binds one would otherwise pin
-            // a session-less bag for the whole request, and the one-shot age() would
-            // never run. Flash::age() therefore happens the first time a session is
-            // actually available, not at construction.
-            Flash::class => fn() =>
+            Flash::class                    => fn() =>
                 (new Flash())->useSessionResolver(fn(): ?Session => $this->session()),
             Heap::class                     => fn() => new Heap(),
             HttpRequest::class              => fn() => new HttpRequest(),
+            Kernel::class                   => fn() => new Kernel($this),
             LoggerInterface::class          => fn() => new NullLogger(),
             NotFoundHandlerInterface::class => fn() => new PlainNotFoundHandler(),
             Router::class                   => fn() => new Router(),
@@ -74,6 +72,7 @@ class AppContext
             Session::class       => fn() => null,
             Stores::class        => fn() => new Stores(),
             TableResolver::class => fn() => new ModelResolver(),
+            ViewEngine::class    => fn() => new ClarityEngine(),
             // No catalogue until configure() is called: keys echo back, so
             // controllers and validators can translate before translations exist.
             Translator::class => fn() => new Translator(),
@@ -81,8 +80,7 @@ class AppContext
             // moves numbers, dates and messages together. Resolved after the
             // translator, which is why the factory takes the instance rather
             // than building its own LocaleService.
-            Intl::class       => fn() => (new Intl())->useTranslator($this->translator()),
-            ViewEngine::class => fn() => new ClarityEngine(),
+            Intl::class => fn() => (new Intl())->useTranslator($this->translator()),
         ];
     }
 
@@ -141,6 +139,93 @@ class AppContext
     {
         return $this->serviceInstances[HttpRequest::class]
             ?? $this->get(HttpRequest::class);
+    }
+
+    /**
+     * Set the current HttpRequest instance.
+     *
+     * @param HttpRequest $request The request to set.
+     * @return static
+     */
+    public function setRequest(HttpRequest $request): static
+    {
+        $this->serviceInstances[HttpRequest::class] = $request;
+        return $this;
+    }
+
+    /**
+     * The pending response for this request.
+     *
+     * Lazily created on first access, request-scoped (dropped by
+     * {@see clearRequestScope()}). Anything may add headers, cookies or a body
+     * to it; whichever is finally returned — or nothing at all — is what goes
+     * out, see {@see finalizeResponse()}.
+     *
+     * Cookies set on it travel with it: the jar is part of the {@see Response}.
+     *
+     * The jar is shared with {@see cookies()}, so a cookie queued through
+     * either lands on the same response.
+     *
+     * @return Response The pending response.
+     */
+    public function response(): Response
+    {
+        return $this->serviceInstances[Response::class]
+            ?? $this->get(Response::class);
+    }
+
+    /**
+     * Replace the pending response.
+     *
+     * Rarely needed — call {@see response()} and mutate instead. Useful for
+     * tests and for installing a custom {@see Response} subclass. Any cookies
+     * queued so far are folded onto the new response's jar, and the jar the new
+     * response carries becomes the one {@see cookies()} hands out.
+     *
+     * @param Response $response The response to make pending.
+     * @return static
+     */
+    public function setResponse(Response $response): static
+    {
+        $source = $response->cookies();
+        if ($source !== null) {
+            $cookies = $this->serviceInstances[Cookies::class] ?? null;
+            if ($cookies !== null && $cookies !== $source) {
+                $cookies->merge($source, true);
+            } else {
+                $this->serviceInstances[Cookies::class] = $source;
+            }
+        }
+        $this->serviceInstances[Response::class] = $response;
+        return $this;
+    }
+
+    /**
+     * Finalize the response to be sent out.
+     *
+     * Merges any queued cookies into the response and ensures a response is returned.
+     *
+     * @param Response|null $response The response returned by the pipeline, if any.
+     * @return Response The finalized response.
+     */
+    public function finalizeResponse(?Response $response): Response
+    {
+        $cookies = $this->serviceInstances[Cookies::class] ?? null;
+        $response ??= $this->serviceInstances[Response::class] ?? null;
+
+        if ($response !== null) {
+            if ($cookies !== null) {
+                $jar = $response->cookies();
+                $jar === null
+                    ? $response->setCookies($cookies)
+                    : $jar->merge($cookies, false);
+            }
+        } else {
+            $response = new Response(204, [], '', $cookies);
+        }
+
+        $this->serviceInstances[Response::class] = $response;
+        return $response;
     }
 
     /**
@@ -232,14 +317,19 @@ class AppContext
     }
 
     /**
-     * Get the Cookies instance, resolved through the DI container.
+     * The cookie jar for this request.
      *
-     * @return Cookies The Cookies instance.
+     * It is the same instance the pending response carries once one exists —
+     * cookies queued here are emitted when that response is sent, and travel
+     * with it if the pipeline swaps in a differently-created response. Creating
+     * the jar does NOT create a pending response, so a request that only
+     * queued a cookie and returned nothing still maps to the default 204.
+     *
+     * @return Cookies The shared jar.
      */
     public function cookies(): Cookies
     {
-        return $this->serviceInstances[Cookies::class]
-            ?? $this->get(Cookies::class);
+        return $this->serviceInstances[Cookies::class] ?? $this->get(Cookies::class);
     }
 
     /**
@@ -320,7 +410,7 @@ class AppContext
      */
     public function kernel(): Kernel
     {
-        return $this->serviceInstances[Kernel::class] ??= new Kernel($this);
+        return $this->serviceInstances[Kernel::class] ?? $this->get(Kernel::class);
     }
 
     /**
@@ -627,7 +717,7 @@ class AppContext
      */
     public function setSession(Session $session): void
     {
-        $this->set(Session::class, $session);
+        $this->serviceInstances[Session::class] = $session;
     }
 
     /**
@@ -688,6 +778,7 @@ class AppContext
         unset($this->serviceInstances[Cookies::class]);
         unset($this->serviceInstances[Flash::class]);
         unset($this->serviceInstances[ResolvedRoute::class]);
+        unset($this->serviceInstances[Response::class]);
 
         // Drop any service that must be re-instantiated per request by calling
         // its resetState() hook. Services that hold persistent handles keep
@@ -715,7 +806,7 @@ class AppContext
         $service ??= $id;
         $this->serviceDefinitions[$id] = $service;
 
-        if (is_object($service) && !is_callable($service)) {
+        if (\is_object($service) && !\is_callable($service)) {
             $this->serviceInstances[$id] = $service;
         } else {
             unset($this->serviceInstances[$id]);
@@ -752,7 +843,7 @@ class AppContext
             return $this->resolveRegisteredService($id, allowNull: false);
         }
 
-        if (class_exists($id)) {
+        if (\class_exists($id)) {
             // The DEFINITION stays a factory, not the instance: see
             // resolveRegisteredService() for why the two maps must not be merged.
             $this->serviceDefinitions[$id] = fn() => $this->build($id);
@@ -783,7 +874,7 @@ class AppContext
             return $this->resolveRegisteredService($id, allowNull: true);
         }
 
-        if (class_exists($id)) {
+        if (\class_exists($id)) {
             $this->serviceDefinitions[$id] = fn() => $this->build($id);
 
             return $this->resolveRegisteredService($id, allowNull: true);
@@ -844,29 +935,29 @@ class AppContext
             return null;
         }
 
-        if (is_string($definition) && class_exists($definition)) {
+        if (\is_callable($definition)) {
+            $service = $definition();
+
+            if ($service === null) {
+                if ($allowNull) {
+                    return null;
+                }
+
+                throw new RuntimeException("Service factory for $id did not return an object");
+            }
+
+            if (!\is_object($service)) {
+                throw new RuntimeException("Service factory for $id did not return an object");
+            }
+
+            return $this->serviceInstances[$id] = $service;
+        }
+
+        if (\is_string($definition) && \class_exists($definition)) {
             return $this->serviceInstances[$id] = $this->build($definition);
         }
 
-        if (!is_callable($definition)) {
-            return $this->serviceInstances[$id] = $definition;
-        }
-
-        $service = $definition();
-
-        if ($service === null) {
-            if ($allowNull) {
-                return null;
-            }
-
-            throw new RuntimeException("Service factory for $id did not return an object");
-        }
-
-        if (!is_object($service)) {
-            throw new RuntimeException("Service factory for $id did not return an object");
-        }
-
-        return $this->serviceInstances[$id] = $service;
+        return $this->serviceInstances[$id] = $definition;
     }
 
     protected function build(string $class): object

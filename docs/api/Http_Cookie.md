@@ -11,11 +11,16 @@ cookie into a header line with `toHeader()`, then add it to a
 
 ## Public methods
 
-### create() · <small>[🗎](../../src/Http/Cookie.php#L78)</small>
+### create() · <small>[🗎](../../src/Http/Cookie.php#L87)</small>
 
 `public static function create(string $name, mixed $value = null, int $expires = 0, string $path = '/', string $domain = '', bool $secure = false, bool $httpOnly = true, string $sameSite = ''): static`
 
-Create a new Cookie instance with the given parameters.
+Create a cookie written for the client — the `Set-Cookie` the response
+should emit.
+
+A cookie built through this factory is considered intentionally written,
+so it is queued for emission regardless of whether its value is ever set.
+Use `fromRequest()` for a cookie you only want to read.
 
 **Parameters**
 
@@ -33,38 +38,43 @@ Create a new Cookie instance with the given parameters.
 **Return value**
 
 - Type: `static`
-- Description: A new Cookie instance.
+- Description: A new write-intent Cookie instance.
 
 
 ---
 
-### __construct() · <small>[🗎](../../src/Http/Cookie.php#L105)</small>
+### fromRequest() · <small>[🗎](../../src/Http/Cookie.php#L117)</small>
 
-`public function __construct(string $name, mixed $value = null, int $expires = 0, string $path = '/', string $domain = '', bool $secure = false, bool $httpOnly = true, string $sameSite = ''): mixed`
+`public static function fromRequest(string $name, string|null $rawValue = null, int $expires = 0, string $path = '/', string $domain = '', bool $secure = false, bool $httpOnly = true, string $sameSite = ''): static`
 
-Create a new Cookie instance.
+Create a cookie representing a value the client sent, for reading only.
+
+The cookie is seeded with `$rawValue` and does not queue a `Set-Cookie`
+until the application writes to it (`set()`, an attribute setter, or
+`delete()`), so reading a cookie never re-emits it.
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `$name` | string | - | Cookie name. |
-| `$value` | mixed | `null` | Initial value (null means "not yet loaded"). |
-| `$expires` | int | `0` | Expiration timestamp (0 = session cookie). |
-| `$path` | string | `'/'` | URL path scope. |
-| `$domain` | string | `''` | Domain scope. |
-| `$secure` | bool | `false` | Send over HTTPS only. |
-| `$httpOnly` | bool | `true` | Inaccessible to JavaScript. |
-| `$sameSite` | string | `''` | `SameSite` attribute: 'Lax', 'Strict' or 'None'. |
+| `$name` | string | - | The name of the cookie. |
+| `$rawValue` | string\|null | `null` | The raw (still encrypted, if applicable) value from the request. |
+| `$expires` | int | `0` | Expiration timestamp (informational; used on write). |
+| `$path` | string | `'/'` | Path the cookie is scoped to (informational; used on write). |
+| `$domain` | string | `''` | Domain the cookie is scoped to (informational; used on write). |
+| `$secure` | bool | `false` | Whether the cookie is HTTPS-only (informational; used on write). |
+| `$httpOnly` | bool | `true` | Whether the cookie is inaccessible to JavaScript (informational; used on write). |
+| `$sameSite` | string | `''` | `SameSite` attribute (informational; used on write). |
 
 **Return value**
 
-- Type: `mixed`
+- Type: `static`
+- Description: A new read-intent Cookie instance.
 
 
 ---
 
-### value() · <small>[🗎](../../src/Http/Cookie.php#L148)</small>
+### value() · <small>[🗎](../../src/Http/Cookie.php#L183)</small>
 
 `public function value(mixed $default = null): mixed`
 
@@ -87,7 +97,7 @@ The raw value comes from `setRaw()`, which the
 
 ---
 
-### set() · <small>[🗎](../../src/Http/Cookie.php#L184)</small>
+### set() · <small>[🗎](../../src/Http/Cookie.php#L219)</small>
 
 `public function set(mixed $value): static`
 
@@ -106,7 +116,7 @@ Set the cookie value and queue it for the response.
 
 ---
 
-### setRaw() · <small>[🗎](../../src/Http/Cookie.php#L204)</small>
+### setRaw() · <small>[🗎](../../src/Http/Cookie.php#L239)</small>
 
 `public function setRaw(string|null $raw): static`
 
@@ -129,13 +139,16 @@ change.
 
 ---
 
-### isDirty() · <small>[🗎](../../src/Http/Cookie.php#L219)</small>
+### isPending() · <small>[🗎](../../src/Http/Cookie.php#L257)</small>
 
-`public function isDirty(): bool`
+`public function isPending(): bool`
 
-Whether this cookie was written or modified in this request.
+Whether this cookie should be emitted in the response's `Set-Cookie` headers.
 
-Used by [`Cookies::applyTo()`](Http_Cookies.md#applyto) so that reading a cookie never sends it.
+True for cookies created through `create()` and for any cookie that
+was written to (`set()`, an attribute setter, `delete()`). Pure reads —
+including encrypted ones configured via `encrypted()`/`key()` — stay false
+so a cookie that was only inspected is never re-sent.
 
 **Return value**
 
@@ -144,20 +157,7 @@ Used by [`Cookies::applyTo()`](Http_Cookies.md#applyto) so that reading a cookie
 
 ---
 
-### markClean() · <small>[🗎](../../src/Http/Cookie.php#L227)</small>
-
-`public function markClean(): void`
-
-Mark the cookie as already emitted, so a repeated drain cannot duplicate it.
-
-**Return value**
-
-- Type: `void`
-
-
----
-
-### toHeader() · <small>[🗎](../../src/Http/Cookie.php#L247)</small>
+### toHeader() · <small>[🗎](../../src/Http/Cookie.php#L277)</small>
 
 `public function toHeader(): string`
 
@@ -182,7 +182,7 @@ invalid cookie names or unsafe path/domain attributes.
 
 ---
 
-### delete() · <small>[🗎](../../src/Http/Cookie.php#L326)</small>
+### delete() · <small>[🗎](../../src/Http/Cookie.php#L356)</small>
 
 `public function delete(): static`
 
@@ -199,7 +199,7 @@ header anyway — doing both would send two `Set-Cookie` lines for one delete.
 
 ---
 
-### encrypted() · <small>[🗎](../../src/Http/Cookie.php#L342)</small>
+### encrypted() · <small>[🗎](../../src/Http/Cookie.php#L372)</small>
 
 `public function encrypted(bool $state = true): static`
 
@@ -218,7 +218,7 @@ Enable or disable transparent encryption for this cookie.
 
 ---
 
-### key() · <small>[🗎](../../src/Http/Cookie.php#L359)</small>
+### key() · <small>[🗎](../../src/Http/Cookie.php#L389)</small>
 
 `public function key(string|null $key): static`
 
@@ -242,7 +242,7 @@ make the AEAD protection meaningless.
 
 ---
 
-### name() · <small>[🗎](../../src/Http/Cookie.php#L372)</small>
+### name() · <small>[🗎](../../src/Http/Cookie.php#L402)</small>
 
 `public function name(): string`
 
@@ -256,7 +256,7 @@ Get the cookie name.
 
 ---
 
-### expires() · <small>[🗎](../../src/Http/Cookie.php#L383)</small>
+### expires() · <small>[🗎](../../src/Http/Cookie.php#L413)</small>
 
 `public function expires(int $timestamp): static`
 
@@ -275,7 +275,7 @@ Set the expiration timestamp.
 
 ---
 
-### path() · <small>[🗎](../../src/Http/Cookie.php#L396)</small>
+### path() · <small>[🗎](../../src/Http/Cookie.php#L426)</small>
 
 `public function path(string $path): static`
 
@@ -294,7 +294,7 @@ Set the URL path scope for the cookie.
 
 ---
 
-### domain() · <small>[🗎](../../src/Http/Cookie.php#L409)</small>
+### domain() · <small>[🗎](../../src/Http/Cookie.php#L439)</small>
 
 `public function domain(string $domain): static`
 
@@ -313,7 +313,7 @@ Set the domain scope for the cookie.
 
 ---
 
-### secure() · <small>[🗎](../../src/Http/Cookie.php#L422)</small>
+### secure() · <small>[🗎](../../src/Http/Cookie.php#L452)</small>
 
 `public function secure(bool $state): static`
 
@@ -332,7 +332,7 @@ Restrict the cookie to HTTPS connections only.
 
 ---
 
-### httpOnly() · <small>[🗎](../../src/Http/Cookie.php#L435)</small>
+### httpOnly() · <small>[🗎](../../src/Http/Cookie.php#L465)</small>
 
 `public function httpOnly(bool $state): static`
 
@@ -351,7 +351,7 @@ Make the cookie inaccessible to JavaScript (HttpOnly flag).
 
 ---
 
-### sameSite() · <small>[🗎](../../src/Http/Cookie.php#L459)</small>
+### sameSite() · <small>[🗎](../../src/Http/Cookie.php#L489)</small>
 
 `public function sameSite(string|null $sameSite): static`
 
@@ -383,7 +383,7 @@ browser's default.
 
 ---
 
-### getSameSite() · <small>[🗎](../../src/Http/Cookie.php#L485)</small>
+### getSameSite() · <small>[🗎](../../src/Http/Cookie.php#L515)</small>
 
 `public function getSameSite(): string`
 
@@ -396,7 +396,7 @@ The `SameSite` attribute in effect, or `''` when it is not emitted.
 
 ---
 
-### __toString() · <small>[🗎](../../src/Http/Cookie.php#L495)</small>
+### __toString() · <small>[🗎](../../src/Http/Cookie.php#L525)</small>
 
 `public function __toString(): string`
 
@@ -410,7 +410,7 @@ Return the cookie value as a string (useful for string-casting).
 
 ---
 
-### cipher() · <small>[🗎](../../src/Http/Cookie.php#L517)</small>
+### cipher() · <small>[🗎](../../src/Http/Cookie.php#L547)</small>
 
 `public function cipher(string|null $cipher): static`
 
@@ -438,7 +438,7 @@ switching to AES-GCM.
 
 ---
 
-### cipherProvider() · <small>[🗎](../../src/Http/Cookie.php#L533)</small>
+### cipherProvider() · <small>[🗎](../../src/Http/Cookie.php#L563)</small>
 
 `public function cipherProvider(Azera\Security\Crypt\CipherProviderInterface $provider): static`
 
@@ -461,7 +461,7 @@ it available for reading payloads that name it.
 
 ---
 
-### ciphers() · <small>[🗎](../../src/Http/Cookie.php#L550)</small>
+### ciphers() · <small>[🗎](../../src/Http/Cookie.php#L580)</small>
 
 `public function ciphers(Azera\Security\Crypt\CipherRegistry $registry): static`
 
@@ -483,7 +483,7 @@ per cookie (and can be shared explicitly) rather than resolved globally.
 
 ---
 
-### registry() · <small>[🗎](../../src/Http/Cookie.php#L561)</small>
+### registry() · <small>[🗎](../../src/Http/Cookie.php#L591)</small>
 
 `public function registry(bool $fresh = false): Azera\Security\Crypt\CipherRegistry`
 

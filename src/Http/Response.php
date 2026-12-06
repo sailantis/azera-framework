@@ -7,6 +7,10 @@ namespace Azera\Http;
  * Build a response by chaining setters and finish by calling {@see send()},
  * or use one of the static factory methods ({@see json()}, {@see html()},
  * {@see redirect()}, etc.) for common cases.
+ *
+ * A response can have a cookie jar ({@see cookies()}).
+ * Cookies queued on the jar are emitted as `Set-Cookie` header lines when the
+ * header list is read.
  */
 class Response
 {
@@ -18,11 +22,15 @@ class Response
      *        name. A string is one value; a list is a repeated field such as
      *        several `Set-Cookie` lines.
      * @param string $body Response body.
+     * @param Cookies|null $cookies Cookie jar bound to this response. Defaults to a
+     *        fresh jar with no request behind it; the framework passes one seeded
+     *        from the current request so `set()` re-sends nothing by accident.
      */
     public function __construct(
         protected int $status = 200,
         array $headers = [],
-        protected string $body = ''
+        protected string $body = '',
+        protected ?Cookies $cookies = null
     ) {
         // An integer key is a complete line rather than a name, so the older
         // `['Content-Type: application/json']` form keeps working. Turning them
@@ -50,6 +58,33 @@ class Response
         if (self::$strict) {
             self::validateHeaderMap($this->headers);
         }
+
+        $this->cookies = $cookies;
+    }
+
+    /**
+     * The cookie jar bound to this response.
+     *
+     * Cookies queued here are emitted as `Set-Cookie` lines whenever this
+     * response's headers are read (send, PSR-7 conversion), and travel with the
+     * response when it is handed off. Queuing a cookie is the only way to make
+     * one reach the client; reading a cookie never produces a header.
+     */
+    public function cookies(): ?Cookies
+    {
+        return $this->cookies;
+    }
+
+    /**
+     * Set the cookie jar for this response.
+     *
+     * @param Cookies $cookies The cookie jar to set.
+     * @return static
+     */
+    public function setCookies(Cookies $cookies): static
+    {
+        $this->cookies = $cookies;
+        return $this;
     }
 
     /**
@@ -163,8 +198,8 @@ class Response
      * {@see setFileToSend()} and sends no body, leaving the transfer to the web
      * server. That is the cheap path for large downloads: PHP returns after
      * reading the file's size instead of streaming every byte. Persistent
-     * workers ignore it — there is no web server to delegate to — and stream the
-     * file themselves.
+     * workers ignore it — there is no web server to delegate to — and stream
+     * the file themselves.
      *
      * @param bool|null $on `true`/`false` to set, `null` (default) to read.
      * @return bool The setting in effect after the call.
@@ -224,6 +259,72 @@ class Response
         }
 
         return $contents;
+    }
+
+    /**
+     * Replace the response body.
+     *
+     * Drops any file body set with {@see setFileToSend()} — the two are mutually
+     * exclusive representations of the same slot. Pair with {@see setHeader()} /
+     * {@see setStatus()} when a handler wants to rewrite a response wholesale
+     * instead of returning a new one.
+     *
+     * @param string $body The body to send.
+     * @return $this
+     */
+    public function setBody(string $body): static
+    {
+        $this->body = $body;
+        $this->file = null;
+
+        return $this;
+    }
+
+    /**
+     * Fold a handler's return value into this response.
+     *
+     * Accepts what a controller action may return when it does not build a
+     * {@see Response} itself: a string or Stringable (a full HTML body),
+     * an array or JsonSerializable (JSON body), an int (status code), or null
+     * (nothing changes). The status is left alone unless the value carries one,
+     * so a handler that only writes a body does not reset a status its
+     * middleware already chose.
+     *
+     * @param mixed $value The value to fold in.
+     * @return $this
+     */
+    public function fillWith(mixed $value): static
+    {
+        if ($value === null) {
+            return $this;
+        }
+
+        if (\is_array($value) || $value instanceof \JsonSerializable) {
+            if (($this->headerIndex['content-type'] ?? null) === null) {
+                $this->headerIndex['content-type'] = 'Content-Type';
+                $this->headers['Content-Type']     = ['application/json'];
+            }
+            $this->body = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            return $this;
+        }
+
+        if (\is_int($value)) {
+            $this->status = $value;
+            return $this;
+        }
+
+        if (\is_string($value) || $value instanceof \Stringable) {
+            if (($this->headerIndex['content-type'] ?? null) === null) {
+                $this->headerIndex['content-type'] = 'Content-Type';
+                $this->headers['Content-Type']     = ['text/html; charset=utf-8'];
+            }
+            $this->body = (string) $value;
+            return $this;
+        }
+
+        throw new \UnexpectedValueException(
+            'Unsupported controller action return type: ' . \get_debug_type($value)
+        );
     }
 
     /**
@@ -305,8 +406,8 @@ class Response
     /**
      * Append values to a header field without replacing the ones already set.
      *
-     * This is what {@see Cookies::applyTo()} and {@see addCookie()} use, because a
-     * second `Set-Cookie` must not overwrite the first.
+     * This is what {@see addCookie()} uses when the caller appends a raw
+     * `Set-Cookie` line, because a second one must not overwrite the first.
      *
      * @param string      $name  Header field name, or a complete `Name: value` line.
      * @param string|null $value Header value; omit when passing a complete line.
@@ -358,20 +459,38 @@ class Response
     }
 
     /**
-     * Append a cookie as a `Set-Cookie` header.
+     * Append a cookie to this response.
      *
-     * The formatting lives in {@see Cookie::toHeader()}, so this is a delegation and
-     * not a second implementation. A cookie the application read is never sent —
-     * that decision belongs to {@see Cookies::applyTo()}, which only emits written
-     * cookies; this method always writes what it is given.
+     * The cookie is queued on this response's jar; it is emitted as a
+     * `Set-Cookie` header line when the header list is read, so however the
+     * response is sent, exactly one line per cookie goes out.
      *
      * @return $this
      */
     public function addCookie(Cookie $cookie): static
     {
-        $this->addHeader('Set-Cookie', $cookie->toHeader());
-        $cookie->markClean();
+        ($this->cookies ??= new Cookies())->add($cookie);
         return $this;
+    }
+
+    /**
+     * The pending `Set-Cookie` lines from the jar, in insertion order.
+     *
+     * @return list<string>
+     */
+    private function pendingCookieLines(): array
+    {
+        if ($this->cookies === null) {
+            return [];
+        }
+
+        $lines = [];
+
+        foreach ($this->cookies->pending() as $cookie) {
+            $lines[] = $cookie->toHeader();
+        }
+
+        return $lines;
     }
 
     /**
@@ -382,51 +501,73 @@ class Response
      * PSR-7's `getHeaders()` uses. Use {@see getHeader()} for a single value and
      * {@see getHeaderLines()} for the wire format.
      *
+     * Queued cookies are included as `Set-Cookie` values.
+     *
      * @return array<string, list<string>>
      */
     public function getHeaders(): array
     {
-        return $this->headers;
+        $lines = $this->pendingCookieLines();
+
+        if ($lines === []) {
+            return $this->headers;
+        }
+
+        $headers = $this->headers;
+        $name    = $this->headerIndex['set-cookie'] ?? null;
+        if ($name !== null) {
+            $headers[$name] = [...$headers[$name], ...$lines];
+        } else {
+            $headers['Set-Cookie'] = $lines;
+        }
+
+        return $headers;
     }
 
     /**
      * Get every value of one header field, or an empty list when it is absent.
+     *
+     * Queued cookies are included for `Set-Cookie`.
      *
      * @param string $name Header field name (matched case-insensitively).
      * @return list<string>
      */
     public function getHeaderValues(string $name): array
     {
-        $key = $this->headerIndex[strtolower($name)] ?? null;
+        $key    = strtolower($name);
+        $name   = $this->headerIndex[$key] ?? null;
+        $values = $name === null ? [] : $this->headers[$name];
 
-        return $key === null ? [] : $this->headers[$key];
+        if ($key === 'set-cookie') {
+            $values = [...$values, ...$this->pendingCookieLines()];
+        }
+
+        return $values;
     }
 
     /**
      * Get the first value of the given header field.
      *
      * A header present with an empty value returns `''`; an absent header returns
-     * `$default` (`null` unless given).
+     * `$default` (`null` unless given). Queued cookies are included for
+     * `Set-Cookie`.
      *
      * @param string      $name    Header field name (matched case-insensitively).
      * @param string|null $default Value to return when the header is absent.
      */
     public function getHeader(string $name, ?string $default = null): ?string
     {
-        $key = $this->headerIndex[strtolower($name)] ?? null;
+        $values = $this->getHeaderValues($name);
 
-        if ($key === null) {
-            return $default;
-        }
-
-        return $this->headers[$key][0];
+        return $values === [] ? $default : $values[0];
     }
 
     /**
      * Get all headers in wire format, e.g. `['Content-Type: application/json']`.
      *
      * A repeated field appears once per value. This is what `header()` and the
-     * worker adapters write; nothing in this class depends on it.
+     * worker adapters write; nothing in this class depends on it. Queued
+     * cookies are included as `Set-Cookie` lines.
      *
      * @return list<string>
      */
@@ -434,7 +575,7 @@ class Response
     {
         $lines = [];
 
-        foreach ($this->headers as $name => $values) {
+        foreach ($this->getHeaders() as $name => $values) {
             foreach ($values as $value) {
                 $lines[] = "{$name}: {$value}";
             }
@@ -535,7 +676,7 @@ class Response
 
         $this->setHeader('Cache-Control', implode(', ', $parts));
 
-        return $this->setExpires(self::now() + $seconds);
+        return $this->setExpires(time() + $seconds);
     }
 
     /**
@@ -595,7 +736,7 @@ class Response
             return false;
         }
 
-        $ims = $request->header('If-Modified-Since');
+        $ims          = $request->header('If-Modified-Since');
         $lastModified = $this->getHeader('Last-Modified');
         if (!is_string($ims) || $ims === '' || $lastModified === null || $lastModified === '') {
             return false;
@@ -684,7 +825,7 @@ class Response
         $this->fileAttachment   = $attachment;
         $this->body             = '';
 
-        $size = filesize($path);
+        $size  = filesize($path);
         $mtime = filemtime($path);
 
         $this->setHeader('Content-Type', self::fileMediaType($path));
@@ -713,8 +854,8 @@ class Response
      *
      * A file body is delegated to the web server when {@see xSendfile()} is on
      * (one `X-Sendfile` header, no body) and streamed otherwise, so a large
-     * download never becomes a PHP string in the second case and never costs PHP
-     * a copy in the first.
+     * download never becomes a PHP string in the second case and never costs
+     * PHP a copy in the first.
      */
     public function send(): void
     {
@@ -723,10 +864,11 @@ class Response
         if (!headers_sent()) {
             http_response_code($this->status);
 
-            foreach ($this->headers as $name => $values) {
+            foreach ($this->getHeaders() as $name => $values) {
                 foreach ($values as $index => $value) {
-                    // The first value of a field replaces whatever the SAPI set;
-                    // later ones must not, or a second `Set-Cookie` is dropped.
+                    // The first value of a field replaces whatever the SAPI
+                    // set; later ones must not, or a second `Set-Cookie` is
+                    // dropped.
                     header("{$name}: {$value}", $index === 0);
                 }
             }
@@ -741,9 +883,9 @@ class Response
         }
 
         if ($this->file !== null) {
-            // readfile() streams in chunks; a resident worker never reaches this
-            // branch (it takes getBody()), so only a SAPI pays for it, and even
-            // then no full copy of the file is held in memory.
+            // readfile() streams in chunks; a resident worker never reaches
+            // this branch (it takes getBody()), so only a SAPI pays for it,
+            // and even then no full copy of the file is held in memory.
             if (@readfile($this->file) === false) {
                 throw new \RuntimeException("Cannot read response file: {$this->file}");
             }
@@ -760,12 +902,6 @@ class Response
     private static function httpDate(int $timestamp): string
     {
         return gmdate('D, d M Y H:i:s', $timestamp) . ' GMT';
-    }
-
-    /** The current time, in one place so tests can reason about `setCache()`. */
-    private static function now(): int
-    {
-        return time();
     }
 
     /**
@@ -871,25 +1007,25 @@ class Response
     private static function fileMediaType(string $path): string
     {
         $map = [
-            'css'   => 'text/css; charset=utf-8',
-            'csv'   => 'text/csv; charset=utf-8',
-            'gif'   => 'image/gif',
-            'htm'   => 'text/html; charset=utf-8',
-            'html'  => 'text/html; charset=utf-8',
-            'ico'   => 'image/x-icon',
-            'jpeg'  => 'image/jpeg',
-            'jpg'   => 'image/jpeg',
-            'js'    => 'text/javascript; charset=utf-8',
-            'json'  => 'application/json',
-            'md'    => 'text/markdown; charset=utf-8',
-            'pdf'   => 'application/pdf',
-            'png'   => 'image/png',
-            'svg'   => 'image/svg+xml',
-            'tar'   => 'application/x-tar',
-            'txt'   => 'text/plain; charset=utf-8',
-            'webp'  => 'image/webp',
-            'xml'   => 'application/xml; charset=utf-8',
-            'zip'   => 'application/zip',
+            'css'  => 'text/css; charset=utf-8',
+            'csv'  => 'text/csv; charset=utf-8',
+            'gif'  => 'image/gif',
+            'htm'  => 'text/html; charset=utf-8',
+            'html' => 'text/html; charset=utf-8',
+            'ico'  => 'image/x-icon',
+            'jpeg' => 'image/jpeg',
+            'jpg'  => 'image/jpeg',
+            'js'   => 'text/javascript; charset=utf-8',
+            'json' => 'application/json',
+            'md'   => 'text/markdown; charset=utf-8',
+            'pdf'  => 'application/pdf',
+            'png'  => 'image/png',
+            'svg'  => 'image/svg+xml',
+            'tar'  => 'application/x-tar',
+            'txt'  => 'text/plain; charset=utf-8',
+            'webp' => 'image/webp',
+            'xml'  => 'application/xml; charset=utf-8',
+            'zip'  => 'application/zip',
         ];
 
         return $map[strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? 'application/octet-stream';

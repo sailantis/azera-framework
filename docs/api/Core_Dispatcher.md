@@ -12,11 +12,21 @@ construction but before the action is reflected.
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Core/Dispatcher.php#L30)</small>
+### __construct() · <small>[🗎](../../src/Core/Dispatcher.php#L33)</small>
 
-`public function __construct(): mixed`
+`public function __construct(Azera\AppContext|null $context = null): mixed`
 
-Create a new Dispatcher and bind it to the current [`AppContext`](AppContext.md) singleton.
+Create a new Dispatcher and bind it to an [`AppContext`](AppContext.md).
+
+Defaults to the current singleton, which keeps existing call sites
+unchanged; pass one explicitly to run against a non-singleton context
+(tests, workers, multi-tenant hosts).
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$context` | [AppContext](AppContext.md)\|null | `null` |  |
 
 **Return value**
 
@@ -25,7 +35,7 @@ Create a new Dispatcher and bind it to the current [`AppContext`](AppContext.md)
 
 ---
 
-### addMiddleware() · <small>[🗎](../../src/Core/Dispatcher.php#L46)</small>
+### addMiddleware() · <small>[🗎](../../src/Core/Dispatcher.php#L49)</small>
 
 `public function addMiddleware(Azera\Core\MiddlewareInterface $mw): void`
 
@@ -47,7 +57,7 @@ controller, or action middleware.
 
 ---
 
-### defineMiddlewareGroup() · <small>[🗎](../../src/Core/Dispatcher.php#L63)</small>
+### defineMiddlewareGroup() · <small>[🗎](../../src/Core/Dispatcher.php#L66)</small>
 
 `public function defineMiddlewareGroup(string $name, array $middleware): void`
 
@@ -71,7 +81,7 @@ applied in the order they are listed on the route.
 
 ---
 
-### getBaseNamespace() · <small>[🗎](../../src/Core/Dispatcher.php#L114)</small>
+### getBaseNamespace() · <small>[🗎](../../src/Core/Dispatcher.php#L117)</small>
 
 `public function getBaseNamespace(): string`
 
@@ -85,7 +95,7 @@ Get the base namespace for controllers.
 
 ---
 
-### setBaseNamespace() · <small>[🗎](../../src/Core/Dispatcher.php#L125)</small>
+### setBaseNamespace() · <small>[🗎](../../src/Core/Dispatcher.php#L128)</small>
 
 `public function setBaseNamespace(string $baseNamespace): static`
 
@@ -104,7 +114,7 @@ Set the base namespace for controllers. This namespace will be prefixed to all c
 
 ---
 
-### getDefaultController() · <small>[🗎](../../src/Core/Dispatcher.php#L136)</small>
+### getDefaultController() · <small>[🗎](../../src/Core/Dispatcher.php#L139)</small>
 
 `public function getDefaultController(): string`
 
@@ -118,7 +128,7 @@ Get the default controller name used when a route doesn't provide one.
 
 ---
 
-### setDefaultController() · <small>[🗎](../../src/Core/Dispatcher.php#L147)</small>
+### setDefaultController() · <small>[🗎](../../src/Core/Dispatcher.php#L150)</small>
 
 `public function setDefaultController(string $defaultController): static`
 
@@ -141,7 +151,7 @@ Set the default controller name.
 
 ---
 
-### getDefaultAction() · <small>[🗎](../../src/Core/Dispatcher.php#L161)</small>
+### getDefaultAction() · <small>[🗎](../../src/Core/Dispatcher.php#L164)</small>
 
 `public function getDefaultAction(): string`
 
@@ -155,7 +165,7 @@ Get the default action name used when a route doesn't provide one.
 
 ---
 
-### setDefaultAction() · <small>[🗎](../../src/Core/Dispatcher.php#L172)</small>
+### setDefaultAction() · <small>[🗎](../../src/Core/Dispatcher.php#L175)</small>
 
 `public function setDefaultAction(string $defaultAction): static`
 
@@ -178,7 +188,7 @@ Set the default action name.
 
 ---
 
-### dispatch() · <small>[🗎](../../src/Core/Dispatcher.php#L189)</small>
+### dispatch() · <small>[🗎](../../src/Core/Dispatcher.php#L192)</small>
 
 `public function dispatch(array $routeInfo): Azera\Http\Response`
 

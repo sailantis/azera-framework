@@ -4,7 +4,6 @@ namespace Azera\Core;
 
 use Azera\AppContext;
 use Azera\Core\ResolvedRoute;
-use Azera\Http\Cookies;
 use Azera\Http\Response;
 use InvalidArgumentException;
 use Azera\Core\Exceptions\ActionNotFoundException;
@@ -25,11 +24,15 @@ class Dispatcher
     protected AppContext $context;
 
     /**
-     * Create a new Dispatcher and bind it to the current {@see AppContext} singleton.
+     * Create a new Dispatcher and bind it to an {@see AppContext}.
+     *
+     * Defaults to the current singleton, which keeps existing call sites
+     * unchanged; pass one explicitly to run against a non-singleton context
+     * (tests, workers, multi-tenant hosts).
      */
-    public function __construct()
+    public function __construct(?AppContext $context = null)
     {
-        $this->context       = AppContext::instance();
+        $this->context       = $context ?? AppContext::instance();
         $this->baseNamespace = '\\App\\Controllers';
     }
 
@@ -188,15 +191,19 @@ class Dispatcher
      */
     public function dispatch(array $routeInfo): Response
     {
-        // Auto-OPTIONS: short-circuit before any controller resolution
+        // Auto-OPTIONS: short-circuit before any controller resolution.
+        // Mutates the pending response so anything queued before this point
+        // (e.g. CORS headers from an outer middleware) is preserved.
         if (!empty($routeInfo['__auto_options'])) {
-            $methods = implode(', ', $routeInfo['__allowed_methods']);
-            return $this->finalize(
-                Response::status(204)
-                    ->addHeader('Allow', $methods)
-                    ->addHeader('Access-Control-Allow-Methods', $methods)
-                    ->addHeader('Access-Control-Allow-Headers', '*')
-            );
+            $methods  = implode(', ', $routeInfo['__allowed_methods']);
+            $response = $this->context->response();
+            $response->setStatus(204)
+                ->setBody('')
+                ->setHeader('Allow', $methods)
+                ->setHeader('Access-Control-Allow-Methods', $methods)
+                ->setHeader('Access-Control-Allow-Headers', '*');
+
+            return $this->context->finalizeResponse($response);
         }
 
         $groups   = $routeInfo['groups'] ?? [];
@@ -276,21 +283,7 @@ class Dispatcher
 
         $response = $pipeline();
 
-        return $this->finalize(
-            $response ?? Response::status(204)
-        );
-    }
-
-    /**
-     * Apply cookies to the response before it is returned.
-     */
-    private function finalize(Response $response): Response
-    {
-        $cookies = $this->context->resolved(Cookies::class);
-        if ($cookies !== null) {
-            $cookies->applyTo($response);
-        }
-        return $response;
+        return $this->context->finalizeResponse($response);
     }
 
     protected function resolveActionArguments(
@@ -703,6 +696,14 @@ class Dispatcher
         return $instance;
     }
 
+    /**
+     * Fold a controller action's return value into the pending response.
+     *
+     * A returned `Response` is the response the client gets — that is the
+     * handler's contract. Everything else is sugar layered onto the response
+     * the context has been carrying all along, so headers, cookies and status
+     * that middleware set before the action ran survive the mapping.
+     */
     protected function invokeController(Controller $controller, string $action, array $params): Response
     {
         $result = $controller->$action(...$params);
@@ -711,19 +712,25 @@ class Dispatcher
             return $result;
         }
 
-        if (\is_array($result)) {
-            return Response::json($result);
-        } elseif ($result instanceof \JsonSerializable) {
-            return Response::json($result->jsonSerialize());
-        } elseif (\is_string($result)) {
-            return Response::html($result);
-        } elseif (\is_int($result)) {
-            return Response::status($result);
-        } elseif ($result === null) {
-            return Response::status(204);
+        // `null` means 204 only when no pending response was assembled —
+        // nothing, middleware or the action, put one in the context. Whenever
+        // one exists, its status, headers, cookies and body all survive as-is
+        // (middleware may legitimately set a non-default status on a null-returning action).
+        $response = $this->context->resolved(Response::class);
+        if (!$response instanceof Response) {
+            if ($result === null) {
+                $response = new Response(204);
+            } else {
+                $response = new Response();
+                $response->fillWith($result);
+            }
+            $this->context->setResponse($response);
         } else {
-            throw new \UnexpectedValueException("Unsupported controller action return type: " . \get_debug_type($result));
+            if ($result !== null) {
+                $response->fillWith($result);
+            }
         }
+        return $response;
     }
 
 }

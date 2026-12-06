@@ -6,7 +6,7 @@ Base class for controllers in Azera.
 
 ## Public methods
 
-### getMiddlewares() · <small>[🗎](../../src/Core/Controller.php#L46)</small>
+### getMiddlewares() · <small>[🗎](../../src/Core/Controller.php#L47)</small>
 
 `public function getMiddlewares(): array`
 
@@ -19,7 +19,7 @@ Get the middleware for the controller. Usually used by the Dispatcher to build t
 
 ---
 
-### getActionMiddlewares() · <small>[🗎](../../src/Core/Controller.php#L56)</small>
+### getActionMiddlewares() · <small>[🗎](../../src/Core/Controller.php#L57)</small>
 
 `public function getActionMiddlewares(string $action): array`
 
@@ -38,7 +38,7 @@ Get the middleware for a specific action. Usually used by the Dispatcher to buil
 
 ---
 
-### context() · <small>[🗎](../../src/Core/Controller.php#L67)</small>
+### context() · <small>[🗎](../../src/Core/Controller.php#L68)</small>
 
 `public function context(): Azera\AppContext`
 
@@ -51,7 +51,7 @@ Get the current AppContext instance. Useful for accessing services or route info
 
 ---
 
-### request() · <small>[🗎](../../src/Core/Controller.php#L76)</small>
+### request() · <small>[🗎](../../src/Core/Controller.php#L77)</small>
 
 `public function request(): Azera\Http\Request`
 
@@ -64,7 +64,7 @@ Get the current Request object from the context.
 
 ---
 
-### view() · <small>[🗎](../../src/Core/Controller.php#L85)</small>
+### view() · <small>[🗎](../../src/Core/Controller.php#L86)</small>
 
 `public function view(): Azera\Core\ViewEngine`
 
@@ -77,7 +77,7 @@ Get the ViewEngine from the context for rendering views.
 
 ---
 
-### session() · <small>[🗎](../../src/Core/Controller.php#L94)</small>
+### session() · <small>[🗎](../../src/Core/Controller.php#L95)</small>
 
 `public function session(): Azera\Http\Session|null`
 
@@ -90,7 +90,7 @@ Get the Session from the context. May return null if no session is available.
 
 ---
 
-### flash() · <small>[🗎](../../src/Core/Controller.php#L113)</small>
+### flash() · <small>[🗎](../../src/Core/Controller.php#L114)</small>
 
 `public function flash(): Azera\Http\Flash`
 
@@ -114,7 +114,7 @@ $messages = $this->flash()->consume();
 
 ---
 
-### translator() · <small>[🗎](../../src/Core/Controller.php#L121)</small>
+### translator() · <small>[🗎](../../src/Core/Controller.php#L122)</small>
 
 `public function translator(): Azera\Localization\Translator`
 
@@ -127,7 +127,7 @@ Get the application-wide translation service.
 
 ---
 
-### t() · <small>[🗎](../../src/Core/Controller.php#L137)</small>
+### t() · <small>[🗎](../../src/Core/Controller.php#L138)</small>
 
 `public function t(string $key, array $vars = [], string|null $domain = null, string|null $locale = null): string`
 
@@ -152,7 +152,7 @@ Sugar over `translator()`; templates bound through
 
 ---
 
-### intl() · <small>[🗎](../../src/Core/Controller.php#L145)</small>
+### intl() · <small>[🗎](../../src/Core/Controller.php#L146)</small>
 
 `public function intl(): Azera\Localization\Intl`
 
@@ -165,7 +165,24 @@ Get the application-wide locale-aware formatting service.
 
 ---
 
-### cookies() · <small>[🗎](../../src/Core/Controller.php#L154)</small>
+### response() · <small>[🗎](../../src/Core/Controller.php#L158)</small>
+
+`public function response(): Azera\Http\Response`
+
+The pending response for this request.
+
+Sugar over `AppContext::response()`: mutate it to build the response the
+framework will send, or return your own `Response` instead (which then
+wins). Cookies queued here survive either way.
+
+**Return value**
+
+- Type: [Response](Http_Response.md)
+
+
+---
+
+### cookies() · <small>[🗎](../../src/Core/Controller.php#L167)</small>
 
 `public function cookies(): Azera\Http\Cookies`
 
@@ -178,7 +195,7 @@ Get the Cookies service from the context for managing cookies.
 
 ---
 
-### resolve() · <small>[🗎](../../src/Core/Controller.php#L166)</small>
+### resolve() · <small>[🗎](../../src/Core/Controller.php#L179)</small>
 
 `public function resolve(string $id): object`
 
@@ -197,7 +214,7 @@ Get a service from the context by class name.
 
 ---
 
-### db() · <small>[🗎](../../src/Core/Controller.php#L174)</small>
+### db() · <small>[🗎](../../src/Core/Controller.php#L187)</small>
 
 `public function db(): Azera\Db\DatabaseManager`
 
@@ -210,7 +227,7 @@ Get the database manager for persistence access.
 
 ---
 
-### cache() · <small>[🗎](../../src/Core/Controller.php#L182)</small>
+### cache() · <small>[🗎](../../src/Core/Controller.php#L195)</small>
 
 `public function cache(): Psr\SimpleCache\CacheInterface`
 
@@ -223,7 +240,7 @@ Get the cache service.
 
 ---
 
-### logger() · <small>[🗎](../../src/Core/Controller.php#L190)</small>
+### logger() · <small>[🗎](../../src/Core/Controller.php#L203)</small>
 
 `public function logger(): Psr\Log\LoggerInterface`
 
@@ -236,7 +253,7 @@ Get the logger.
 
 ---
 
-### events() · <small>[🗎](../../src/Core/Controller.php#L198)</small>
+### events() · <small>[🗎](../../src/Core/Controller.php#L211)</small>
 
 `public function events(): Psr\EventDispatcher\EventDispatcherInterface`
 

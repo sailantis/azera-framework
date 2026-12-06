@@ -3,9 +3,9 @@
 namespace Azera\Core;
 
 use Azera\AppContext;
-use Azera\Http\Cookies;
 use Azera\Http\Request;
 use Azera\Http\Response;
+use Clarity\Debug\DumpHaltException;
 use Throwable;
 
 /**
@@ -55,15 +55,13 @@ final class Kernel
      * {@see PlainErrorHandler} is registered as its default. An application that
      * wants diagnostics replaces that default; it does not disable the boundary.
      */
-    public function handle(Request $request): Response
+    public function handle(?Request $request = null): Response
     {
-        // Publish the request the caller handed us. Controllers, middleware and the
-        // view layer all reach the current request through the context
-        // (`AppContext::request()`, `Controller::request()`), so a transport that
-        // built a Request and passed it here would otherwise leave every one of them
-        // resolving a different — usually empty — instance. Done once, at the single
-        // entry point, so no transport has to remember to do it.
-        $this->context->set(Request::class, $request);
+        if ($request !== null) {
+            $this->context->setRequest($request);
+        } else {
+            $request = $this->context->request();
+        }
 
         try {
             // The router and dispatcher are taken from the constructor when given:
@@ -74,27 +72,38 @@ final class Kernel
 
             if ($route !== null) {
                 $dispatcher = $this->dispatcher ?? $this->context->dispatcher();
-
-                return $this->finalize($dispatcher->dispatch($route));
+                // Dispatcher already finalized the response internally.
+                return $dispatcher->dispatch($route);
             }
 
             $allowed = $router->allowedMethods($request->path());
 
-            return $this->finalize(
-                $allowed === null
-                    ? $this->notFound($request)
-                    : Response::text("405 Method Not Allowed\n", 405)->addHeader('Allow', implode(', ', $allowed)),
+            if ($allowed !== null) {
+                $response = $this->context->response();
+                $response
+                    ->setStatus(405)
+                    ->setBody("405 Method Not Allowed\n")
+                    ->setHeader('Content-Type', 'text/plain; charset=utf-8')
+                    ->setHeader('Allow', implode(', ', $allowed));
+
+                return $this->context->finalizeResponse(null);
+            }
+
+            return $this->context->finalizeResponse(
+                $this->notFound($request)
             );
         } catch (Throwable $error) {
             // `dd()` in halt mode is a control-flow signal, not a failure: the
             // rendered dump *is* the response, and only the worker knows how to
             // wrap it. Treating it as an error would replace the dump with a 500.
             // Referenced by name so this file does not depend on Clarity.
-            if ($error instanceof \Clarity\Debug\DumpHaltException) {
+            if ($error instanceof DumpHaltException) {
                 throw $error;
             }
 
-            return $this->finalize($this->errorHandler()->for($error, $request));
+            return $this->context->finalizeResponse(
+                $this->errorHandler()->for($error, $request)
+            );
         }
     }
 
@@ -133,18 +142,4 @@ final class Kernel
         return $handler instanceof ErrorHandlerInterface ? $handler : new PlainErrorHandler();
     }
 
-    /**
-     * Apply the cookies the application queued during this request.
-     *
-     * Every exit passes through here, including the 404, 405 and 500 paths, so a
-     * response that is *not* the controller's still carries what the application
-     * set. `Cookies::applyTo()` drains the jar, so a matched route that already
-     * passed through {@see Dispatcher::dispatch()} is not affected twice.
-     */
-    private function finalize(Response $response): Response
-    {
-        $cookies = $this->context->resolved(Cookies::class);
-
-        return $cookies instanceof Cookies ? $cookies->applyTo($response) : $response;
-    }
 }
