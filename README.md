@@ -418,8 +418,7 @@ your-project/
 │   └── database.php     # Configuration files
 ├── public/
 │   ├── index.php        # Web entry point
-│   ├── css/
-│   └── js/
+│   └── assets/
 ├── views/               # View templates
 ├── console.php          # CLI entry point
 ├── composer.json
@@ -602,10 +601,11 @@ Azera draws inspiration from:
 - **Phalcon** - Speed and C-based architecture concepts
 - **CodeIgniter** - Simplicity and developer-friendly APIs
 - **Laravel** - Elegant syntax and query builder design
+- **Symfony** - Twig templating and component-based architecture
 
 ## About the Name
 
-**Azera** is named after **Andi Gutmans**, **Zeev Suraski**, and **Rasmus Lerdorf** — the founders of PHP.
+**Azera** is named after **Andi**, **Zeev**, and **Rasmus** — the founders of PHP.
 
 The little bird on the Azera logo is a Merlin falcon — a small, fast, and agile raptor, just like the framework itself: lightweight, focused, and built for speed. It is also a reference to Phalcon, which strongly influenced Azera’s design.
 
