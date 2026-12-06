@@ -34,7 +34,20 @@ descriptions from doc comments.
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Cli/Console.php#L90)</small>
+### getExitCode() · <small>[🗎](../../src/Cli/Console.php#L40)</small>
+
+`public function getExitCode(): int`
+
+The exit status the last dispatched task asked for.
+
+**Return value**
+
+- Type: `int`
+
+
+---
+
+### __construct() · <small>[🗎](../../src/Cli/Console.php#L106)</small>
 
 `public function __construct(string|null $scriptName = null): mixed`
 
@@ -53,7 +66,7 @@ Console constructor.
 
 ---
 
-### setGlobalTaskHelp() · <small>[🗎](../../src/Cli/Console.php#L110)</small>
+### setGlobalTaskHelp() · <small>[🗎](../../src/Cli/Console.php#L126)</small>
 
 `public function setGlobalTaskHelp(string|null $help): void`
 
@@ -81,7 +94,7 @@ To suppress this section for a specific task, set
 
 ---
 
-### getGlobalTaskHelp() · <small>[🗎](../../src/Cli/Console.php#L118)</small>
+### getGlobalTaskHelp() · <small>[🗎](../../src/Cli/Console.php#L134)</small>
 
 `public function getGlobalTaskHelp(): string|null`
 
@@ -94,7 +107,7 @@ Return the currently registered global task help text, or null if none is set.
 
 ---
 
-### singleActionMethod() · <small>[🗎](../../src/Cli/Console.php#L153)</small>
+### singleActionMethod() · <small>[🗎](../../src/Cli/Console.php#L169)</small>
 
 `public function singleActionMethod(string $class): string|null`
 
@@ -115,7 +128,7 @@ public dispatchable action, or null when the task has 0 or 2+ actions.
 
 ---
 
-### clearTasks() · <small>[🗎](../../src/Cli/Console.php#L160)</small>
+### clearTasks() · <small>[🗎](../../src/Cli/Console.php#L176)</small>
 
 `public function clearTasks(): void`
 
@@ -128,7 +141,7 @@ Remove all registered tasks. Useful if you don't want to expose system tasks.
 
 ---
 
-### addMiddleware() · <small>[🗎](../../src/Cli/Console.php#L173)</small>
+### addMiddleware() · <small>[🗎](../../src/Cli/Console.php#L189)</small>
 
 `public function addMiddleware(mixed $middleware): void`
 
@@ -150,7 +163,7 @@ string, an array [class, args], or a closure factory.
 
 ---
 
-### shouldCoerceParams() · <small>[🗎](../../src/Cli/Console.php#L191)</small>
+### shouldCoerceParams() · <small>[🗎](../../src/Cli/Console.php#L207)</small>
 
 `public function shouldCoerceParams(): bool`
 
@@ -168,7 +181,7 @@ to the action method.
 
 ---
 
-### setCoerceParams() · <small>[🗎](../../src/Cli/Console.php#L201)</small>
+### setCoerceParams() · <small>[🗎](../../src/Cli/Console.php#L217)</small>
 
 `public function setCoerceParams(bool $coerceParams): void`
 
@@ -187,7 +200,7 @@ Enable or disable automatic parameter type coercion.
 
 ---
 
-### process() · <small>[🗎](../../src/Cli/Console.php#L229)</small>
+### process() · <small>[🗎](../../src/Cli/Console.php#L245)</small>
 
 `public function process(array $argv): void`
 
@@ -224,7 +237,7 @@ $this->options('global.<name>') or via the merged $task->options array.
 
 ---
 
-### coerceParam() · <small>[🗎](../../src/Cli/Console.php#L589)</small>
+### coerceParam() · <small>[🗎](../../src/Cli/Console.php#L609)</small>
 
 `public function coerceParam(string $param): string|int|float|bool|null`
 

@@ -19,6 +19,32 @@ abstract class Task
     public array $options = [];
 
     /**
+     * Process exit status this task wants. 0 means success.
+     *
+     * A deploy or CI script runs a task for its side effects *and* its verdict, so
+     * a task that can fail needs a way to say so. {@see Console::getExitCode()}
+     * collects it after dispatch; `bin/azera` turns it into the process status.
+     */
+    protected int $exitCode = 0;
+
+    /**
+     * Ask for a non-zero process exit status.
+     *
+     * The value is read after the action returns, so setting it does not abort the
+     * action — a task that reports several failures should set it last.
+     */
+    public function setExitCode(int $code): void
+    {
+        $this->exitCode = $code;
+    }
+
+    /** The exit status this task is asking for. */
+    public function getExitCode(): int
+    {
+        return $this->exitCode;
+    }
+
+    /**
      * Set to false in a subclass to suppress the global help section (registered via
      * {@see Console::setGlobalTaskHelp()}) when `php console help <this-task>` is run.
      */

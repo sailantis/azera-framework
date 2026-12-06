@@ -19,7 +19,9 @@ trait HelpRendering
         $this->writeln();
         $this->writeln($this->style('Available tasks and actions:', 'bold', 'white'));
         $termWidth = $this->terminalWidth();
-        foreach ($this->tasks as $name => $class) {
+        $tasks = $this->tasks;
+        ksort($tasks);
+        foreach ($tasks as $name => $class) {
             $actionDescriptions = $this->extractActionDescriptions($class);
             if (empty($actionDescriptions)) {
                 continue; // skip tasks with no public actions

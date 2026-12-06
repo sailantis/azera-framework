@@ -597,6 +597,42 @@ FPM master's shared OPcache.
 
 ---
 
+## Built-in: Views Task
+
+Manages the compiled template cache produced by the [Clarity engine](03b-CLARITY-ENGINE.md).
+`views:compile` is a deploy step; `views:list` is inspection. Neither renders, so a
+template that needs variables still compiles.
+
+```bash
+php console.php views:compile            # compile every template the view loader enumerates
+php console.php views:compile --json     # machine-readable summary, for CI
+php console.php views:compile --path=writable/clarity   # use a different cache directory
+php console.php views:list               # every template the loader enumerates
+php console.php views:list --json        # machine-readable list, for CI
+```
+
+The template list comes from the engine's loader, not a hand-written one, so partials
+that are only ever `{% include %}`d are compiled too. Every template is attempted before
+the task reports, and a failed compile exits 1 so a deploy script can abort. An existing
+cache file is never deleted, so a failed deploy can be rolled back by not promoting it.
+
+`views:list` reads the loader, not the cache, so it takes no `--path` and works on an
+engine that cannot compile. Use it to see what `views:compile` would cover, for example
+after adding a view directory.
+
+### Warming during a deploy
+
+```bash
+php console.php views:list
+php console.php views:compile
+```
+
+This moves template compilation out of the first request after a release, so that
+request pays only a freshness check. Any engine without the warmup API (anything other
+than Clarity) reports that and exits 1 rather than failing with a fatal error.
+
+---
+
 ## Built-in: Sync Task
 
 Azera ships with a ready-made `ModelSyncTask` that keeps your PHP model files in sync with the live database schema (DB → PHP). It is registered under the `Azera\Cli\Tasks` namespace and is auto-discovered – **no extra setup required**.

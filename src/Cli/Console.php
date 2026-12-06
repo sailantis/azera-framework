@@ -26,6 +26,21 @@ class Console
 
     protected array $namespaces = ['App\\Tasks'];
     protected array $taskPaths = [];
+
+    /**
+     * Exit status the last dispatched task asked for.
+     *
+     * Kept here so `bin/azera` can return it to the shell without every task
+     * having to call `exit()` itself (which would skip destructors and make the
+     * console untestable in-process).
+     */
+    protected int $exitCode = 0;
+
+    /** The exit status the last dispatched task asked for. */
+    public function getExitCode(): int
+    {
+        return $this->exitCode;
+    }
     protected array $tasks = [
         'about'   => \Azera\Cli\Tasks\AboutTask::class,
         'cache'   => \Azera\Cli\Tasks\CacheTask::class,
@@ -36,6 +51,7 @@ class Console
         'routes'  => \Azera\Cli\Tasks\RoutesTask::class,
         'serve'   => \Azera\Cli\Tasks\ServeTask::class,
         'test'    => \Azera\Cli\Tasks\TestTask::class,
+        'views'   => \Azera\Cli\Tasks\ViewsTask::class,
     ]; // taskName => class
 
     protected string $scriptName;
@@ -409,6 +425,10 @@ class Console
         }
 
         $next();
+
+        // Collect the task's verdict. Dispatch stays void: the caller reads the
+        // status from getExitCode() and decides whether to exit.
+        $this->exitCode = $task->getExitCode();
     }
 
     /**

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`views` task.** `views:compile` compiles templates before requests using the
+  view engine configured in `AppContext`, so a deploy pays that cost once instead of
+  every cold request. `views:list` reports what the loader enumerates without
+  compiling anything. Both accept `--json` for CI; `views:compile` also accepts
+  `--path=<dir>` to override the cache directory. A compile attempts and reports every
+  template, then exits with status 1 if any fail.
+- **Task exit codes.** `Task::setExitCode()` / `getExitCode()` let a task report
+  failure without calling `exit()`. `Console::getExitCode()` collects the result after
+  dispatch, and `bin/azera` returns it as the process status.
+
 ### Changed
 
 - **`Kernel` is the documented entry point.** The README and `azera-app` skeleton now

@@ -61,6 +61,7 @@
 - [RoutesTask](Cli_Tasks_RoutesTask.md) `Azera\Cli\Tasks\RoutesTask`
 - [ServeTask](Cli_Tasks_ServeTask.md) `Azera\Cli\Tasks\ServeTask`
 - [TestTask](Cli_Tasks_TestTask.md) `Azera\Cli\Tasks\TestTask`
+- [ViewsTask](Cli_Tasks_ViewsTask.md) `Azera\Cli\Tasks\ViewsTask`
 
 ### `Azera\Config`
 

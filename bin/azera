@@ -75,3 +75,8 @@ if ($projectRoot !== null) {
 }
 
 $console->process(array_slice($argv, 1));
+
+// A task that can fail (e.g. `views:compile`) asks for a non-zero status so a
+// deploy or CI step can abort on it. process() stays void, so the status is read
+// back here rather than the task calling exit() itself.
+exit($console->getExitCode());
