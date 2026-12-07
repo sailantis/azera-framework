@@ -72,7 +72,8 @@ class Cookie
      *
      * A cookie built through this factory is considered intentionally written,
      * so it is queued for emission regardless of whether its value is ever set.
-     * Use {@see fromRequest()} for a cookie you only want to read.
+     * Use {@see fromRequest()} for a cookie you only want to read, or the
+     * constructor for a placeholder that should not emit until written.
      *
      * @param string $name The name of the cookie.
      * @param mixed $value The value of the cookie (optional).
@@ -94,7 +95,9 @@ class Cookie
         bool $httpOnly = true,
         string $sameSite = ''
     ): static {
-        return new static($name, $value, $expires, $path, $domain, $secure, $httpOnly, $sameSite, true);
+        $cookie = new static($name, $value, $expires, $path, $domain, $secure, $httpOnly, $sameSite);
+        $cookie->pending = true;
+        return $cookie;
     }
 
     /**
@@ -124,20 +127,30 @@ class Cookie
         bool $httpOnly = true,
         string $sameSite = ''
     ): static {
-        $cookie = new static($name, null, $expires, $path, $domain, $secure, $httpOnly, $sameSite, false);
+        $cookie = new static($name, null, $expires, $path, $domain, $secure, $httpOnly, $sameSite);
         return $cookie->setRaw($rawValue);
     }
 
     // --- Constructor ---------------------------------------------------------
 
     /**
-     * The constructor is private: use {@see create()} for a cookie to write
-     * and {@see fromRequest()} for a cookie the client sent. The two differ only
-     * in whether the instance starts out pending.
+     * Construct a new Cookie instance.
      *
-     * @param bool $pending Whether the cookie is queued for emission.
+     * The constructor is the same as {@see create()} for a value-carrying cookie.
+     * A cookie built with a name only starts out clean: it is emitted once you
+     * write to it (`set()`, an attribute setter, or `delete()`), so using the
+     * constructor to hold a request cookie cannot re-send it.
+     *
+     * @param string $name     Cookie name.
+     * @param mixed  $value    Initial value (null means "not loaded yet").
+     * @param int    $expires  Expiration timestamp (0 = session cookie).
+     * @param string $path     URL path scope.
+     * @param string $domain   Domain scope.
+     * @param bool   $secure   Send over HTTPS only.
+     * @param bool   $httpOnly Inaccessible to JavaScript.
+     * @param string $sameSite `SameSite` attribute: 'Lax', 'Strict' or 'None'.
      */
-    private function __construct(
+    public function __construct(
         string $name,
         mixed $value = null,
         int $expires = 0,
@@ -145,14 +158,14 @@ class Cookie
         string $domain = '',
         bool $secure = false,
         bool $httpOnly = true,
-        string $sameSite = '',
-        bool $pending = false
+        string $sameSite = ''
     ) {
         $this->name = $name;
 
         if ($value !== null) {
             $this->value  = $value;
             $this->loaded = true;
+            $this->pending = true;
         }
 
         $this->expires  = $expires;
@@ -164,8 +177,6 @@ class Cookie
         if ($sameSite !== '') {
             $this->sameSite = self::normalizeSameSite($sameSite);
         }
-
-        $this->pending = $pending;
     }
 
     // --- Value Handling ------------------------------------------------------

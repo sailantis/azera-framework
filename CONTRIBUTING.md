@@ -23,7 +23,7 @@ composer update "sailantis/clarity-engine:dev-main"
 
 Because the path repository is non-canonical, this command is required to select the
 local version. A plain `composer update` returns to the locked release. Do not commit
-the local `dev-main` path entry; `composer.lock` must retain the `v0.6.0` archive so
+the local `dev-main` path entry; `composer.lock` must retain the released archive so
 CI and other checkouts can install dependencies.
 
 ## Running the tests

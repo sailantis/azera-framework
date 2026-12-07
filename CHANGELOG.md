@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0-rc.1] - 2026-12-07
+
+Install with `composer require`. This **minor** release adds deploy-time template
+warmup, stores the pending response on the request context, and bases cookie emission
+on write intent.
+
+Version 0.8.0-rc.1 is a **release candidate** for evaluation before 0.8.0. Template
+warmup uses `sailantis/clarity-engine` 0.8. With Clarity 0.7, the `views` task reports
+that warmup is unsupported; the framework remains installable with the released 0.7
+version.
+
+**`Cookie::isDirty()` and `Cookie::markClean()` have been removed.** Cookie emission
+now follows write intent: `Cookie::create()` and `new Cookie($name, $value)` queue a
+cookie for emission. `Cookie::fromRequest()` creates an unqueued request cookie, which
+is queued if modified. See [docs/UPGRADING.md](docs/UPGRADING.md) for the migration.
+
 ### Added
 
 - **`views` task.** `views:compile` compiles templates before requests using the
@@ -37,6 +53,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Cookies::applyTo()` is deprecated. `AppContext::finalizeResponse()` selects the
   pipeline response, pending response, or a new `204`; queued cookies are attached to
   the selected response, merging by name when needed. Dispatcher and Kernel call `AppContext::finalizeResponse()` automatically.
+- **Cookie jar operations.** `Cookies::add()` queues a cookie, `merge()` combines jars
+  by name, and `pending()` lists cookies queued for response emission.
+- **Response cookie and body APIs.** `Response::cookies()` returns its jar,
+  `setCookies()` replaces it, and `setBody()` / `fillWith()` set the body directly.
+
+### Removed
+
+- **`Cookie::isDirty()` and `Cookie::markClean()` are removed.** Use
+  `Cookie::isPending()` to inspect emission state. `Cookie::create()` and the
+  value-carrying constructor queue a cookie; `Cookie::fromRequest()` starts unqueued.
 
 ## [0.7.0] - 2026-12-02
 
@@ -547,7 +573,8 @@ with the packaging and tooling a published library is expected to carry.
 characters`. The pipeline now reflects a named class, and over-long keys are
   folded into a fixed-length digest instead of overflowing.
 
-[Unreleased]: https://github.com/sailantis/azera-framework/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/sailantis/azera-framework/compare/v0.8.0-rc.1...HEAD
+[0.8.0-rc.1]: https://github.com/sailantis/azera-framework/releases/tag/v0.8.0-rc.1
 [0.7.0]: https://github.com/sailantis/azera-framework/releases/tag/v0.7.0
 [0.6.0]: https://github.com/sailantis/azera-framework/releases/tag/v0.6.0
 [0.5.1]: https://github.com/sailantis/azera-framework/releases/tag/v0.5.1

@@ -1,3 +1,44 @@
+# Upgrading to 0.8
+
+Version 0.8 changes how cookies are emitted; all other changes are additive. The
+constructor remains public.
+
+## Cookie emission follows write intent
+
+Emission depends on how a cookie is created and whether it has been modified:
+
+| Create it with | Initially emitted? |
+| --- | --- |
+| `Cookie::create('theme', 'dark')` | Yes; the factory marks it for emission. |
+| `new Cookie('theme', 'dark')` | Yes; the value marks write intent. |
+| `new Cookie('theme')` | No; it is a name-only placeholder. |
+| `Cookie::fromRequest('session', $raw)` | No; it represents a request cookie. |
+
+A cookie that is not initially queued is queued when written with `set()`, an attribute
+setter, or `delete()`. Reading a request cookie through the constructor or
+`fromRequest()` does not re-emit it.
+
+## Replace `isDirty()` and `markClean()`
+
+The cookie's pending state follows how it was created and subsequent changes. Use
+`isPending()` to check whether it is queued for emission.
+
+| Removed | Replacement |
+| --- | --- |
+| `Cookie::isDirty()` | `Cookie::isPending()` |
+| `Cookie::markClean()` | no equivalent; a cookie is written or it is not |
+
+Choose `Cookie::create()`, `Cookie::fromRequest()`, or the constructor to establish the
+cookie's intent; use `isPending()` to inspect its state.
+
+## `Cookies::applyTo()` is deprecated
+
+The response owns its cookie jar. Use `$response->cookies()` or
+`$response->addCookie()` instead of moving cookies between jars. `Dispatcher` and
+`Kernel` attach queued cookies automatically, so most applications require no changes.
+
+---
+
 # Upgrading to AOP 0.7
 
 Version 0.7 replaces the earlier interception model with a single invocation object:

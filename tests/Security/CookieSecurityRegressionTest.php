@@ -585,4 +585,62 @@ class CookieSecurityRegressionTest extends TestCase
             'Cookie::make() was renamed to Cookie::create()'
         );
     }
+
+    /**
+     * The public constructor carries the same write intent as the factory.
+     *
+     * `new Cookie('theme', 'dark')` is the spelling the 0.8 constructor re-opens,
+     * and handing it to `addCookie()` must emit, exactly as `create()` does.
+     */
+    public function testConstructorWithAValueIsWritten(): void
+    {
+        $response = (new Response())->addCookie(new Cookie('theme', 'dark'));
+
+        $this->assertSame(['theme=dark; Path=/; HttpOnly'], $response->getHeaderValues('Set-Cookie'));
+    }
+
+    /**
+     * A name-only placeholder is NOT written.
+     *
+     * This is the line the constructor draws: `new Cookie('session')` is a handle
+     * for a cookie that may or may not be written, so it must not emit an empty
+     * value that would overwrite the client's copy. `create()` still emits with no
+     * value because that factory states the intent outright.
+     */
+    public function testConstructorWithoutAValueIsNotWritten(): void
+    {
+        $placeholder = new Cookie('session');
+
+        $this->assertFalse($placeholder->isPending());
+        $this->assertSame([], (new Response())->addCookie($placeholder)->getHeaderValues('Set-Cookie'));
+
+        $placeholder->set('fresh');
+
+        $this->assertTrue($placeholder->isPending());
+    }
+
+    /**
+     * `create()` keeps emitting when no value is given, which is how a caller
+     * clears a cookie (`session=`) without going through `delete()`.
+     */
+    public function testCreateWithoutAValueStillEmits(): void
+    {
+        $cookie = Cookie::create('session');
+
+        $this->assertTrue($cookie->isPending());
+        $this->assertSame('session=; Path=/; HttpOnly', $cookie->toHeader());
+    }
+
+    /**
+     * `Cookies::set()` documents that it writes with the intent to be sent, so a
+     * null value must still queue the cookie. Deriving the flag from the value in
+     * the constructor silently dropped this case.
+     */
+    public function testJarSetWithNullValueStillEmits(): void
+    {
+        $jar = $this->jar();
+        $jar->set('theme', null);
+
+        $this->assertCount(1, $jar->pending());
+    }
 }
