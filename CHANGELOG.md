@@ -7,6 +7,109 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Route context groups: per-route boot wiring.** A named piece of container wiring
+  can be declared once and enabled only for routes that require it.
+
+  ```php
+  // Define the group activator once.
+  $dispatcher->defineContextGroup('aop', function (AppContext $ctx): void {
+      $ctx->setAopCacheDir($dir);
+      $ctx->registerInterceptors([...]);
+  });
+
+  // Require the group on selected routes.
+  $router->context('aop', function ($r) {
+      $r->get('/features/aop-tx', '::aopAction');
+  });
+  ```
+
+  `Router::context()` records group names per route in `contexts`, so requirements
+  persist in the route cache. `Dispatcher::defineContextGroup()` registers activators;
+  `activateContexts()` runs each required activator at most once per request, after
+  `match()` and before service resolution. `activateAllContexts()` activates all
+  declared groups when there is no matched route, such as in the console.
+
+  Undeclared group names are skipped, allowing cached route tables to remain usable
+  after application wiring changes. On the Azera benchmark app under php-fpm,
+  `GET /echo` boot time measured 70-79 µs → 55.8 µs; routes without AOP or logging no
+  longer initialize those services or probe the proxy cache directory.
+
+- **`--context` selects context groups for console tasks.** The console activates
+  groups before constructing the task, so its constructor, `$middlewares`, and
+  `$interceptors` can resolve their services:
+
+  ```
+  azera migrate:run                    # all declared groups (default)
+  azera migrate:run --context=db2      # only `db2`
+  azera migrate:run --context=aop,db2  # both
+  ```
+
+  Omitting the option activates all groups. Unknown names produce an error and a
+  non-zero exit status; unlike cached route data, command-line values are explicit
+  input and typos should not silently skip activation.
+
+- **`Azera\Aop\Advised` is now an interface, replacing the `#[Advised]` class
+  attribute.** See Changed.
+
+### Changed
+
+- **AOP marks classes with an interface instead of a class attribute.** `Advised`
+  is now a marker interface instead of a `#[\Attribute]`. The advice attributes
+  (`#[Transactional]`, `#[Cache]`, `#[Log]`, `#[Retry]`) are unchanged.
+
+  ```php
+  #[Advised]                              // before
+  class BillingService { ... }
+
+  class BillingService implements Advised // after
+  { ... }
+  ```
+
+  PHP class attributes are not inherited, so the previous implementation walked the
+  parent chain. The interface is inherited and can be checked with
+  `is_a($class, Advised::class, true)`. Classes still using `#[Advised]` compile but
+  are not proxied; see `UPGRADING.md`.
+- **`AppContext::build()` checks the advice interface directly.**
+  `isAdvisedClass()` and `hasAdvisedMethods()` use `instanceof` / `is_a()`;
+  `hasAdvisedMethods()` memoises its result to avoid repeating the method scan.
+- **`Dispatcher` skips middleware setup when a route has no middleware.** For routes
+  without global or group middleware, dispatch proceeds from controller resolution
+  directly to the response unless controller or action middleware is found after
+  construction. Those cases still use the full pipeline. Interleaved php-fpm
+  measurements over four rounds showed dispatch p50 decreasing from 35.0 µs to
+  32.8 µs (floor: 21.4 µs to 19.3 µs).
+- **The router skips per-request route-table checks when OPcache freezes the table.**
+  With the table compiled and `opcache.validate_timestamps` disabled,
+  `Router::readIfFresh()` skips its `stat` checks; other configurations retain the
+  full validation path. `opcache_invalidate()` restores checks on the next request.
+  On the Azera benchmark app, router boot measured 6.8 µs → 1.7 µs. The
+  `GET /echo` boot probe was too noisy to resolve an endpoint-level change.
+- **`Router` reuses built-in validators across instances.** The five validators are
+  created once per process, while each router keeps its own array so custom types
+  registered with `type()` remain instance-specific. This removes an estimated
+  823 ns per request when the router is created for each request.
+- **`AppContext` shares factories that do not use context state.** Twenty of the 27
+  built-in service factories are now created once per process; the seven context-bound
+  factories remain per-instance. Container construction measured 2.31 µs → 1.13 µs
+  on the benchmark VM under php-fpm. This measures the constructor, not endpoint
+  latency.
+- **`Router::restoreState()` skips key checks for route tables written by
+  `exportState()`.** Other table shapes retain the checked path. The skipped checks
+  account for 187 ns of a 1.2 µs restore.
+
+### Fixed
+
+- **A subclass of an advised service lost its advice silently.** `ProxyFactory`
+  collected only the methods declared by the exact target class, so an inherited
+  `#[Transactional]` / `#[Cache]` / `#[Log]` / `#[Retry]` method was skipped. A
+  subclass with no advice of its own produced no proxy at all: `AppContext::build()`
+  fell back to the raw object without any error. Inherited methods are now
+  collected, which is what `Advised` being inherited already promised. An override
+  that drops the attribute is still left unadvised, because `getMethods()` reports
+  each method once under its most-derived declaration.
+
 ## [0.8.0-rc.1] - 2026-12-07
 
 Install with `composer require`. This **minor** release adds deploy-time template
@@ -25,6 +128,10 @@ is queued if modified. See [docs/UPGRADING.md](docs/UPGRADING.md) for the migrat
 
 ### Added
 
+- **`AppContext::setLazy()`** registers a factory without `set()`'s instance
+  inspection.
+- **`AppContext::registerInterceptors()`** registers several interceptors in one
+  invalidation pass instead of scanning resolved services once per interceptor.
 - **`views` task.** `views:compile` compiles templates before requests using the
   view engine configured in `AppContext`, so a deploy pays that cost once instead of
   every cold request. `views:list` reports what the loader enumerates without

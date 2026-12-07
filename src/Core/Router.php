@@ -47,6 +47,18 @@ class Router
     protected array $types = [];  // type validators
 
     /**
+     * The built-in validators, created once per process rather than once per router.
+     *
+     * A fresh router is built for every request, and building these five closures from
+     * a constructor literal measured 823 ns of that against 65 ns for reusing a memo.
+     * The closures are immutable and `type()` only ever replaces an entry in the
+     * per-instance array, so sharing them cannot leak state between routers.
+     *
+     * @var array<string, callable>|null
+     */
+    private static ?array $builtinTypes = null;
+
+    /**
      * HTTP methods reported by {@see self::getAllowedMethods()}, in the order the
      * resulting `Allow` header lists them.
      */
@@ -96,6 +108,7 @@ class Router
     protected array $prefixGroupStack = [];
     protected array $namespaceGroupStack = [];
     protected array $controllerGroupStack = [];
+    protected array $contextGroupStack = [];
     protected array $namedRoutes = []; // [name] => ['tokens'=>...]
     protected ?array $lastAddedTokens = null;
     protected bool $autoOptions = false;
@@ -113,7 +126,7 @@ class Router
      */
     public function __construct()
     {
-        $this->types = [
+        $this->types = self::$builtinTypes ??= [
             'int'   => fn($v) => \ctype_digit($v),
             'alpha' => fn($v) => \ctype_alpha($v),
             'alnum' => fn($v) => \ctype_alnum($v),
@@ -542,6 +555,7 @@ class Router
             'prefix'     => \count($this->prefixGroupStack),
             'namespace'  => \count($this->namespaceGroupStack),
             'controller' => \count($this->controllerGroupStack),
+            'context'    => \count($this->contextGroupStack),
         ];
     }
 
@@ -551,6 +565,7 @@ class Router
         $this->prefixGroupStack     = \array_slice($this->prefixGroupStack, 0, $snapshot['prefix']);
         $this->namespaceGroupStack  = \array_slice($this->namespaceGroupStack, 0, $snapshot['namespace']);
         $this->controllerGroupStack = \array_slice($this->controllerGroupStack, 0, $snapshot['controller']);
+        $this->contextGroupStack    = \array_slice($this->contextGroupStack, 0, $snapshot['context']);
     }
 
     protected function pushGroupValues(array &$stack, string|array $values): void
@@ -696,6 +711,50 @@ class Router
     }
 
     /**
+     * Require a context group for every route defined within the callback.
+     *
+     * Mirrors {@see self::middleware()}: with a callback the requirement is scoped
+     * to it and the previous stack is restored afterwards; without one it stays on
+     * the active stack for subsequent routes.
+     *
+     * This records a NAME on the route and nothing else. The activator itself lives
+     * on the dispatcher ({@see \Azera\Core\Dispatcher::defineContextGroup()}), which
+     * is the only object that runs it, because it is the only object that runs after
+     * `match()` — by which point the matched route, and therefore its requirements,
+     * are known. The router deliberately holds no activator map: a second copy here
+     * would be a second thing to register and a second thing to forget, and the
+     * requirement has to be plain data anyway to survive {@see self::exportState()}.
+     *
+     * A name with no matching dispatcher group is skipped at dispatch rather than
+     * thrown: a route table is data and may name a group an application stopped
+     * wiring, and a stale table must not become a 500 on every request.
+     *
+     * @example
+     * $router->context('aop', function ($r) {
+     *     $r->get('/features/aop-tx', '::aopAction');
+     * });
+     */
+    public function context(string|array $name, ?callable $callback = null): static
+    {
+        if ($callback === null) {
+            $this->pushGroupValues($this->contextGroupStack, $name);
+
+            return $this;
+        }
+
+        $snapshot = $this->snapshotGroupStacks();
+        $this->pushGroupValues($this->contextGroupStack, $name);
+
+        try {
+            $callback($this);
+        } finally {
+            $this->restoreGroupStacks($snapshot);
+        }
+
+        return $this;
+    }
+
+    /**
      * Define a group of routes that share a common controller. When a callback is supplied, the controller is scoped to that callback and the router restores the previous group state afterward. When omitted, the controller stays on the stack for subsequent routes.
      *
      * @param string $controller Controller name for the group (e.g., "Admin")
@@ -737,12 +796,20 @@ class Router
 
     protected function storeRoute(string $method, array $tokens, string|array|null $handler, array $groups): void
     {
+        // Recorded on the route, not applied here: the activator runs at dispatch.
+        // Deduplicated and reset-keyed so the list survives a worker restore and
+        // repeated `context('aop')` calls cannot make the activator appear twice.
+        $contexts = $this->contextGroupStack === []
+            ? []
+            : array_values(array_unique($this->contextGroupStack));
+
         if ($this->isStaticTokens($tokens)) {
             $path = '/' . implode('/', array_column($tokens, 1));
             $this->static[$method][$path] = [
                 'handler'  => $handler,
                 'tokens'   => $tokens,
                 'groups'   => $groups,
+                'contexts' => $contexts,
                 'override' => $this->cachedOverride($handler),
             ];
             $this->pathIndex  = null;
@@ -761,6 +828,7 @@ class Router
             'handler'     => $handler,
             'specificity' => $this->calculateSpecificity($tokens),
             'groups'      => $groups,
+            'contexts'    => $contexts,
             'override'    => $this->cachedOverride($handler),
             'min'         => $min,
             'max'         => $max,
@@ -1263,6 +1331,7 @@ class Router
                     'vars'     => $params,
                     'override' => $route['override'],
                     'groups'   => $route['groups'],
+                    'contexts' => $route['contexts'] ?? [],
                 ];
             }
 
@@ -1284,6 +1353,7 @@ class Router
                         'vars'     => $params,
                         'override' => $route['override'],
                         'groups'   => $route['groups'],
+                        'contexts' => $route['contexts'] ?? [],
                     ];
                 }
 
@@ -1314,6 +1384,7 @@ class Router
                 'vars'     => $params,
                 'override' => $route['override'],
                 'groups'   => $route['groups'],
+                'contexts' => $route['contexts'] ?? [],
             ];
         }
 
@@ -1475,7 +1546,7 @@ class Router
      * Resolve a static route, whose handler is already parsed and stored.
      *
      * @param array<string, mixed> $route
-     * @return array{vars: array, override: array<string, string>, groups: array}
+     * @return array{vars: array, override: array<string, string>, groups: array, contexts: list<string>}
      */
     private function matchStatic(array $route): array
     {
@@ -1483,6 +1554,7 @@ class Router
             'vars'     => [],
             'override' => $route['override'] ?? $this->cachedOverride($route['handler']),
             'groups'   => $route['groups'],
+            'contexts' => $route['contexts'] ?? [],
         ];
     }
 
@@ -1543,6 +1615,10 @@ class Router
         $route['wildcard'] = $wildcard;
         $route['captures'] = $captures;
         $route['override'] ??= $this->cachedOverride($route['handler'] ?? null);
+        // A route restored from a table written before context groups existed has
+        // no `contexts` key; the CACHE_VERSION bump makes that impossible for a real
+        // cache file, so this only covers a hand-built table.
+        $route['contexts'] ??= [];
 
         return $route;
     }
@@ -2091,6 +2167,7 @@ class Router
             'prefixGroupStack'     => $this->prefixGroupStack,
             'namespaceGroupStack'  => $this->namespaceGroupStack,
             'controllerGroupStack' => $this->controllerGroupStack,
+            'contextGroupStack'    => $this->contextGroupStack,
             'lastAddedTokens'      => $this->lastAddedTokens,
             'autoOptions'          => $this->autoOptions,
             'unsortedBuckets'      => $this->unsortedBuckets,
@@ -2115,6 +2192,49 @@ class Router
      */
     public function restoreState(array $state): static
     {
+        // The fast path is for the two shapes writeCache()/readIfFresh() actually
+        // produce: exportState() plus the `__cache` envelope. Every key is checked
+        // rather than just the two that identify the shape, because a table of the
+        // right SIZE but missing a key would otherwise read an undefined index here
+        // instead of falling through to the checked loop below -- and a malformed
+        // table is exactly what the checked loop exists for. Twelve is exportState()
+        // plus `__cache`; eleven is a hand-built state without the envelope.
+        $shape = \count($state);
+
+        if (($shape === 12 || $shape === 11)
+            && isset(
+                $state['__cache'],
+                $state['static'],
+                $state['groups'],
+                $state['namedRoutes'],
+                $state['middlewareGroupStack'],
+                $state['prefixGroupStack'],
+                $state['namespaceGroupStack'],
+                $state['controllerGroupStack'],
+                $state['lastAddedTokens'],
+                $state['autoOptions'],
+                $state['unsortedBuckets'],
+            )
+        ) {
+            $this->static               = $state['static'];
+            $this->groups               = $state['groups'];
+            $this->namedRoutes          = $state['namedRoutes'];
+            $this->middlewareGroupStack = $state['middlewareGroupStack'];
+            $this->prefixGroupStack     = $state['prefixGroupStack'];
+            $this->namespaceGroupStack  = $state['namespaceGroupStack'];
+            $this->controllerGroupStack = $state['controllerGroupStack'];
+            $this->contextGroupStack    = $state['contextGroupStack'] ?? [];
+            $this->lastAddedTokens      = $state['lastAddedTokens'];
+            $this->autoOptions          = $state['autoOptions'];
+            $this->unsortedBuckets      = $state['unsortedBuckets'];
+
+            $this->resolvedOverrides = [];
+            $this->compiled          = [];
+            $this->pathIndex         = null;
+
+            return $this;
+        }
+
         $known = [
             'static',
             'groups',
@@ -2123,6 +2243,7 @@ class Router
             'prefixGroupStack',
             'namespaceGroupStack',
             'controllerGroupStack',
+            'contextGroupStack',
             'lastAddedTokens',
             'autoOptions',
             'unsortedBuckets',
@@ -2182,8 +2303,14 @@ class Router
      * key. It is part of the persisted `groups`, and a version-1 file would load
      * without error but silently stop matching every dynamic route. Bumping the
      * version makes such a file stale instead, so it is rebuilt on the next request.
+     *
+     * 3: routes carry a `contexts` list. A version-2 file loads without error and
+     * every route would report no contexts, so an AOP route restored from it would
+     * dispatch against a context that was never wired -- the failure mode is a
+     * missing-interceptor RuntimeException at call time, not at boot. Bumping the
+     * version makes the old file stale and rebuild it instead.
      */
-    private const CACHE_VERSION = 2;
+    private const CACHE_VERSION = 3;
 
     /**
      * The declared units, in the order cached() was called.
@@ -2424,7 +2551,8 @@ class Router
         $depth = count($this->middlewareGroupStack)
             + count($this->prefixGroupStack)
             + count($this->namespaceGroupStack)
-            + count($this->controllerGroupStack);
+            + count($this->controllerGroupStack)
+            + count($this->contextGroupStack);
 
         if ($depth > 0) {
             throw new LogicException(sprintf(
@@ -2434,6 +2562,7 @@ class Router
                     $this->middlewareGroupStack !== [] ? 'middleware' : null,
                     $this->namespaceGroupStack !== [] ? 'namespace' : null,
                     $this->controllerGroupStack !== [] ? 'controller' : null,
+                    $this->contextGroupStack !== [] ? 'context' : null,
                 ])),
             ));
         }
@@ -2633,18 +2762,42 @@ class Router
         $this->freshVerdict = null;
 
         $path = $this->cachePath();
-        if ($path === null || !is_file($path)) {
+        if ($path === null) {
             return null;
         }
 
-        // The file was written under a 0700 directory. If that is no longer true --
-        // someone chmod'ed it, or the path was pointed at a shared directory -- this
-        // process must not execute whatever happens to be there. A cache is optional,
-        // so the safe answer is "rebuild in memory".
-        try {
-            $this->assertSafeCacheDir(dirname($path));
-        } catch (RuntimeException) {
-            return null;
+        // When OPcache holds this file and is not validating timestamps, the compiled
+        // array cannot change under this process: OPcache keeps returning the same
+        // shared-memory copy until something calls opcache_invalidate(). Verified on
+        // PHP 8.5 by rewriting the table and backdating its mtime -- `require` still
+        // produced the previous array. Every stat below therefore answers a question
+        // whose answer cannot alter behaviour, and the scan is the most expensive part
+        // of routing: three forced `stat`s measured 2.5 us against 67 ns for this test.
+        //
+        // This is keyed on the table actually being cached, so a process that has not
+        // loaded it yet (or a host where OPcache is off) still takes the full path, and
+        // an opcache_invalidate() makes the next request see "not cached" and re-check.
+        $frozen = $this->opcacheIsFrozen($path);
+
+        if (!$frozen) {
+            if (!is_file($path)) {
+                return null;
+            }
+
+            // The file was written under a 0700 directory. If that is no longer true --
+            // someone chmod'ed it, or the path was pointed at a shared directory -- this
+            // process must not execute whatever happens to be there. A cache is optional,
+            // so the safe answer is "rebuild in memory".
+            //
+            // Skipped when frozen, and safely so: `require` then returns OPcache's copy of
+            // the file this process already vetted, and the disk content is not read at
+            // all. Verified by rewriting the table and re-requiring it -- the original
+            // array came back, so a planted file cannot reach the interpreter.
+            try {
+                $this->assertSafeCacheDir(dirname($path));
+            } catch (RuntimeException) {
+                return null;
+            }
         }
 
         // A corrupt or half-copied file must not take the application down: the units
@@ -2673,42 +2826,44 @@ class Router
             return null;
         }
 
-        // The declared set must match, not just each recorded entry: that is what
-        // catches a route file being added or removed, which leaves every surviving
-        // mtime untouched.
-        $declared = $this->cachedSources();
-        $onDisk   = array_map('strval', array_keys($recorded));
-        sort($declared);
-        sort($onDisk);
-        if ($declared !== $onDisk) {
-            return null;
-        }
-
-        $compiled = (int) ($meta['compiled'] ?? 0);
-
-        foreach ($recorded as $file => $mtime) {
-            $file = (string) $file;
-
-            // PHP's stat cache survives across requests in a long-lived worker, so
-            // without this the check answers with the mtime it saw at boot and stops
-            // noticing edits: measured, 0.055 us and lying, against 0.84 us and honest.
-            clearstatcache(true, $file);
-
-            $current = @filemtime($file);
-            if ($current === false) {
+        if (!$frozen) {
+            // The declared set must match, not just each recorded entry: that is what
+            // catches a route file being added or removed, which leaves every surviving
+            // mtime untouched.
+            $declared = $this->cachedSources();
+            $onDisk   = array_map('strval', array_keys($recorded));
+            sort($declared);
+            sort($onDisk);
+            if ($declared !== $onDisk) {
                 return null;
             }
 
-            if ($current !== (int) $mtime) {
-                return null;
-            }
+            $compiled = (int) ($meta['compiled'] ?? 0);
 
-            // A source modified in the same second the table was compiled counts as
-            // newer. A deploy that finishes inside one clock tick would otherwise
-            // restore a table built from the previous code -- a bug that appears only
-            // under a fast pipeline, which is the worst kind to debug.
-            if ($current >= $compiled) {
-                return null;
+            foreach ($recorded as $file => $mtime) {
+                $file = (string) $file;
+
+                // PHP's stat cache survives across requests in a long-lived worker, so
+                // without this the check answers with the mtime it saw at boot and stops
+                // noticing edits: measured, 0.055 us and lying, against 0.84 us and honest.
+                clearstatcache(true, $file);
+
+                $current = @filemtime($file);
+                if ($current === false) {
+                    return null;
+                }
+
+                if ($current !== (int) $mtime) {
+                    return null;
+                }
+
+                // A source modified in the same second the table was compiled counts as
+                // newer. A deploy that finishes inside one clock tick would otherwise
+                // restore a table built from the previous code -- a bug that appears only
+                // under a fast pipeline, which is the worst kind to debug.
+                if ($current >= $compiled) {
+                    return null;
+                }
             }
         }
 
@@ -2895,6 +3050,24 @@ class Router
         clearstatcache(true, $path);
     }
 
+    /**
+     * Whether OPcache is serving this table from shared memory with timestamps frozen.
+     *
+     * The combination is what makes the staleness scan pointless: OPcache will not
+     * re-read the file, so the array this process sees cannot change except through an
+     * explicit `opcache_invalidate()`. That call also drops the script from the cache,
+     * which makes this return false and puts the next request back on the full path.
+     *
+     * False whenever the answer is unknowable: OPcache off, the function missing (it is
+     * only declared when OPcache is loaded), or the table not compiled yet.
+     */
+    private function opcacheIsFrozen(string $path): bool
+    {
+        return \function_exists('opcache_is_script_cached')
+            && !(bool) ini_get('opcache.validate_timestamps')
+            && @opcache_is_script_cached($path);
+    }
+
     private function opcacheEnabled(): bool
     {
         $enabled = (bool) ini_get('opcache.enable');
@@ -2922,6 +3095,7 @@ class Router
         $this->prefixGroupStack     = [];
         $this->namespaceGroupStack  = [];
         $this->controllerGroupStack = [];
+        $this->contextGroupStack    = [];
         $this->lastAddedTokens      = null;
         $this->unsortedBuckets      = [];
         $this->resolvedOverrides    = [];

@@ -21,9 +21,7 @@ use ReflectionMethod;
 use Throwable;
 
 // --- Test fixtures ---
-
-#[Advised]
-class RetryService
+class RetryService implements Advised
 {
     public int $attempts = 0;
 
@@ -49,9 +47,7 @@ class RetryService
         return 'raw';
     }
 }
-
-#[Advised]
-class CacheService
+class CacheService implements Advised
 {
     public int $calls = 0;
 
@@ -69,9 +65,7 @@ class CacheService
         return ['id' => $userId, 'name' => 'User ' . $userId];
     }
 }
-
-#[Advised]
-class LogService
+class LogService implements Advised
 {
     #[Log(level: 'info', logArgs: true)]
     public function doWork(string $task): string
@@ -94,8 +88,17 @@ class NonAdvisedService
     }
 }
 
-#[Advised]
-class FinalMethodService
+/**
+ * Subclass that declares nothing of its own.
+ *
+ * `Advised` is inherited, so `AppContext::build()` treats this class as advised.
+ * The proxy generator must agree — skipping inherited methods left this class
+ * unproxied, silently dropping the advice on the parent's methods.
+ */
+class RetryServiceSubclass extends RetryService
+{
+}
+class FinalMethodService implements Advised
 {
     #[Retry(times: 2, backoff: 0)]
     final public function finalAdvised(): string
@@ -103,9 +106,7 @@ class FinalMethodService
         return 'ok';
     }
 }
-
-#[Advised]
-final class FinalClassService
+final class FinalClassService implements Advised
 {
     #[Retry(times: 2, backoff: 0)]
     public function advised(): string
@@ -155,9 +156,7 @@ class TestLogger implements LoggerInterface
         $this->entries[] = ['level' => $level, 'message' => (string) $m, 'context' => $c];
     }
 }
-
-#[Advised]
-class AdviceVariants
+class AdviceVariants implements Advised
 {
     public int $flaky = 0;
 
@@ -222,7 +221,7 @@ class AopProxyTest extends TestCase
      * A late registration must reach a service that was resolved BEFORE it.
      *
      * This is the guarantee docs/16-AOP.md states ("Late registration is
-     * tolerated — resolved #[Advised] definitions are evicted and rebuilt on the
+     * tolerated — resolved Advised definitions are evicted and rebuilt on the
      * next resolve"). It broke once when the eviction was removed as "unused";
      * the service kept running its raw body forever.
      */
@@ -231,7 +230,7 @@ class AopProxyTest extends TestCase
         $ctx = AppContext::instance();
         $ctx->setAopCacheDir(null);
 
-        // Resolve with NO matching interceptor: stored raw, and the #[Advised]
+        // Resolve with NO matching interceptor: stored raw, and the Advised
         // verdict is memoised as "not advised".
         $raw = $ctx->get(RetryService::class);
         $this->assertSame(RetryService::class, $raw::class);
@@ -277,7 +276,7 @@ class AopProxyTest extends TestCase
         $first = $ctx->get(RetryService::class);
         $this->assertSame(1, $calls, 'the factory builds the first instance');
 
-        // RetryService is #[Advised], so this evicts the instance above.
+        // RetryService implements Advised, so this evicts the instance above.
         $ctx->registerInterceptor(Retry::class, new RetryInterceptor());
 
         $second = $ctx->get(RetryService::class);
@@ -290,7 +289,7 @@ class AopProxyTest extends TestCase
     /**
      * A service the container did not build must not be evicted by registration.
      *
-     * Only `#[Advised]` instances depend on the interceptor map, so everything
+     * Only Advised instances depend on the interceptor map, so everything
      * else — loggers, caches, connections — has to survive. A walk that evicted
      * indiscriminately would quietly rebuild stateful services (a logger that had
      * buffered entries, a connection pool) on every registration.
@@ -576,7 +575,7 @@ class AopProxyTest extends TestCase
     }
 
     /**
-     * A final class cannot be extended at all, so advice on its methods is
+     * A final advised class cannot be extended at all, so advice on its methods is
      * unresolvable; report which class and why instead of failing to declare
      * the subclass.
      */
@@ -589,5 +588,26 @@ class AopProxyTest extends TestCase
         $this->expectExceptionMessageMatches('/FinalClassService.*final|final.*FinalClassService/s');
 
         $ctx->get(FinalClassService::class);
+    }
+
+    /**
+     * `Advised` is an interface, so the engine inherits it. The proxy generator
+     * must agree: it used to skip every method not declared by the exact target
+     * class, so a subclass returned `null` from `buildProxyClass()` and `build()`
+     * silently fell back to the raw object — advice lost, no error.
+     */
+    public function testSubclassOfAdvisedClassKeepsInheritedAdvice(): void
+    {
+        $ctx = AppContext::instance();
+        $ctx->registerInterceptor(Retry::class, new RetryInterceptor());
+
+        $service = $ctx->get(RetryServiceSubclass::class);
+
+        self::assertNotSame(RetryServiceSubclass::class, $service::class, 'the subclass must be proxied');
+        self::assertInstanceOf(RetryServiceSubclass::class, $service);
+
+        // The inherited #[Retry(times: 3)] must still run: the parent throws twice.
+        self::assertSame('success', $service->flakyOperation());
+        self::assertSame(3, $service->attempts);
     }
 }

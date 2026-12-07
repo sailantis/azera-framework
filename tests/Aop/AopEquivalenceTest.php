@@ -23,8 +23,7 @@ use Throwable;
  * only thing that should differ — if they drift, the explicit path is no longer
  * a reliable description of what the proxy does.
  */
-#[Advised]
-class EquivalenceTransacted
+class EquivalenceTransacted implements Advised
 {
     public function __construct(public Database $db) {}
 
@@ -44,9 +43,7 @@ class EquivalenceTransacted
         throw new RuntimeException('boom');
     }
 }
-
-#[Advised]
-class ByReferenceService
+class ByReferenceService implements Advised
 {
     /**
      * A `&$array` parameter. The generator used to collect arguments by value, so

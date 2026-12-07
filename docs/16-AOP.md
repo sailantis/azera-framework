@@ -161,7 +161,7 @@ the role on the pipeline's interceptor instead.
 
 ### How it works
 
-1. Mark a class with `#[Advised]`.
+1. Mark a class with `implements Advised`.
 2. Mark methods with advice attributes (`#[Transactional]`, `#[Cache]`, …).
 3. Register the matching interceptors (`AppContext::registerInterceptor`).
 4. Register the service by class-string so `AppContext::build()` proxies it.
@@ -297,7 +297,7 @@ $ctx->registerInterceptor(Transactional::class, new TransactionalInterceptor($ct
 ```
 
 Register interceptors **before** resolving advised services. Late registration is tolerated —
-already-resolved `#[Advised]` instances are evicted and rebuilt on the next resolve, keeping
+already-resolved `Advised` instances are evicted and rebuilt on the next resolve, keeping
 the registered recipe (class string or factory) so the service comes back the way the
 application wired it — but nothing already executing can be retrofitted.
 
@@ -308,8 +308,7 @@ use Azera\Aop\Advised;
 use Azera\Aop\Transactional;
 use Azera\Aop\Cache;
 
-#[Advised]
-class OrderService
+class OrderService implements Advised
 {
     #[Transactional]
     public function createOrder(array $data): Order
@@ -478,8 +477,7 @@ Register it like any built-in:
 ```php
 $ctx->registerInterceptor(Audited::class, new AuditInterceptor($auditLog));
 
-#[Advised]
-class OrderService
+class OrderService implements Advised
 {
     #[Audited(action: 'order.cancelled')]
     public function cancel(int $id): void { ... }
@@ -541,8 +539,8 @@ Registration-state costs:
 | State | Cost |
 | --- | --- |
 | No interceptors registered | zero — `build()` returns a plain instance |
-| Interceptors registered, class not `#[Advised]` | one memoised lookup after the first construction — the parent-chain check runs once per class, not once per instance |
-| `#[Advised]` but no advised methods | one attribute scan, then a plain instance |
-| `#[Advised]` with advised methods | generation once per (class, method) shape; thereafter an OPcache'd file or eval'd class |
+| Interceptors registered, class not `Advised` | one memoised `is_a()` after the first construction — the check runs once per class, not once per instance |
+| `Advised` but no advised methods | one attribute scan, then a plain instance |
+| `Advised` with advised methods | generation once per (class, method) shape; thereafter an OPcache'd file or eval'd class |
 
 Non-advised methods on a proxied class are not overridden and add no proxy dispatch cost.

@@ -12,8 +12,7 @@ Supports nested transactions via savepoints (see Database::begin(nesting: true))
 
 Example:
 ```php
-#[Advised]
-class BillingService
+class BillingService implements Advised
 {
     #[Transactional]
     public function chargeSubscription(Account $a): void { ... }

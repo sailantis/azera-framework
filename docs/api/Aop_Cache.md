@@ -13,8 +13,7 @@ A custom key template can be provided with `{argName}` placeholders.
 
 Example:
 ```php
-#[Advised]
-class UserService
+class UserService implements Advised
 {
     #[Cache(ttl: 300)]
     public function getProfile(int $userId): Profile { ... }

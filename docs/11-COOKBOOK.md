@@ -530,8 +530,7 @@ use Azera\Aop\Advised;
 use Azera\Aop\Transactional;
 use Azera\Aop\TransactionalInterceptor;
 
-#[Advised]
-class OrderService
+class OrderService implements Advised
 {
     #[Transactional]
     public function placeOrder(int $customerId, array $items): Order
@@ -560,8 +559,7 @@ use Azera\Aop\Advised;
 use Azera\Aop\Cache;
 use Azera\Aop\CacheInterceptor;
 
-#[Advised]
-class ReportService
+class ReportService implements Advised
 {
     #[Cache(ttl: 300, key: 'report_{type}_{date}')]
     public function getReport(string $type, string $date): array

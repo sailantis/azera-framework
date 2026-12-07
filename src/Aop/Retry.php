@@ -11,8 +11,7 @@ namespace Azera\Aop;
  *
  * Example:
  * ```php
- * #[Advised]
- * class ApiService
+ * class ApiService implements Advised
  * {
  *     #[Retry(times: 3, backoff: 100)]
  *     public function callExternalApi(): Response { ... }

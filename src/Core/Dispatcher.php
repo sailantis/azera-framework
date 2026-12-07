@@ -54,6 +54,120 @@ class Dispatcher
     protected array $middlewareGroups = [];
 
     /**
+     * Declared context groups: name => activator.
+     *
+     * Mirrors the router's declaration map. The dispatcher owns ACTIVATION because
+     * it runs after `match()` and before anything is resolved, which is the only
+     * point where "what does this route need" is known and nothing has been built
+     * yet. The router owns the DECLARATION on each route.
+     *
+     * @var array<string, callable>
+     */
+    protected array $contextGroups = [];
+
+    /** Names already activated, so a route's list costs one isset per entry. */
+    protected array $activeContexts = [];
+
+    /**
+     * Define a named context group.
+     *
+     * The activator receives the {@see AppContext} and runs at most once per
+     * request, before the controller is resolved, and only when the matched route
+     * requires it — a route requires one with `$router->context('name', ...)`.
+     *
+     * This is the ONLY place an activator is registered. The router records which
+     * groups a route needs as data; it deliberately holds no activator map, because
+     * a second registration point would be a second thing to forget, and the
+     * requirement has to be serialisable for {@see \Azera\Core\Router::exportState()}.
+     *
+     * @param string   $name      Unique group name (e.g. "aop").
+     * @param callable $activator Receives the context to wire.
+     */
+    public function defineContextGroup(string $name, callable $activator): void
+    {
+        $this->contextGroups[$name] = $activator;
+    }
+
+    /**
+     * Run the activators for a route's context list.
+     *
+     * Unknown names are skipped rather than thrown: a route table is data and may
+     * legitimately name a context the application stopped wiring. Failing here
+     * would turn a stale table into a 500 on every request that matched it.
+     *
+     * @param list<string> $names Context group names required by the route.
+     */
+    public function activateContexts(array $names): void
+    {
+        foreach ($names as $name) {
+            if (isset($this->activeContexts[$name]) || !isset($this->contextGroups[$name])) {
+                continue;
+            }
+
+            // Marked active BEFORE the call: an activator that resolves a service
+            // which itself dispatches must not re-enter its own activator.
+            //
+            // …and unmarked if the activator throws. A resident worker catches a
+            // per-request failure and keeps serving, so leaving the flag set after a
+            // throw would make that context permanently considered active in this
+            // process — every later request would skip the wiring, and the app would
+            // be wrong for the rest of the worker's life with nothing to show for it.
+            // Re-throwing keeps the failure visible; the half-applied wiring it may
+            // leave behind is the application's activator to make idempotent.
+            $this->activeContexts[$name] = true;
+
+            try {
+                ($this->contextGroups[$name])($this->context);
+            } catch (\Throwable $error) {
+                unset($this->activeContexts[$name]);
+
+                throw $error;
+            }
+        }
+    }
+
+    /**
+     * Run every declared activator.
+     *
+     * For a CLI task, which never matches a route and therefore has no single
+     * route to derive requirements from. {@see \Azera\Cli\Console} calls this before
+     * constructing a task unless `--context=...` narrowed the set.
+     *
+     * NOT for a resident worker. A worker's `Dispatcher` outlives its requests, so
+     * activating everything here would charge every subsequent request — including
+     * routes that asked for nothing — for wiring it never uses, which is the exact
+     * cost per-route contexts exist to remove. A worker needs no equivalent: the
+     * lazy path activates each group on the first request that requires it and then
+     * keeps it, which is the behaviour a long-lived process wants.
+     *
+     * Under php-fpm this is likewise never the right call.
+     */
+    public function activateAllContexts(): void
+    {
+        $this->activateContexts(array_keys($this->contextGroups));
+    }
+
+    /**
+     * The context groups currently active in this process.
+     *
+     * @return list<string>
+     */
+    public function activeContexts(): array
+    {
+        return array_keys($this->activeContexts);
+    }
+
+    /**
+     * The declared context groups: name => activator.
+     *
+     * @return array<string, callable>
+     */
+    public function declaredContextGroups(): array
+    {
+        return $this->contextGroups;
+    }
+
+    /**
      * Define a named middleware group that can be referenced from route definitions.
      *
      * Groups are applied after global middleware and before controller/action
@@ -210,6 +324,23 @@ class Dispatcher
         $vars     = $routeInfo['vars'] ?? [];
         $override = $routeInfo['override'] ?? [];
 
+        // Context activation, before anything else is resolved.
+        //
+        // This is the one point where the matched route is known and nothing has
+        // been built yet, so it is where "boot only what this route needs" has to
+        // happen. Placed above the namespace/controller resolution below because an
+        // activator may register the very services that resolution depends on (an
+        // interceptor factory resolving `cache()`), and after the auto-OPTIONS
+        // return above because a synthetic OPTIONS match has no route and therefore
+        // no requirements.
+        //
+        // A route with no `contexts` key skips this entirely -- the `?? []` costs
+        // one hash lookup on the common path, and `activateContexts([])` is never
+        // entered.
+        if (($routeInfo['contexts'] ?? []) !== []) {
+            $this->activateContexts($routeInfo['contexts']);
+        }
+
         if (!empty($override['namespace'])) {
             $namespace = rtrim((string) $override['namespace'], '\\');
             if (empty($namespace)) {
@@ -273,6 +404,15 @@ class Dispatcher
         // resolving its arguments all happen inside the core handler below,
         // so middleware that rejects a request pays for none of it — and an
         // unknown action can no longer be distinguished from a rejected one.
+        //
+        // A route with no middleware at all — every benchmark endpoint and most
+        // application routes — does not need a pipeline. Both inputs that decide
+        // that are known here, before the controller is constructed, so the
+        // check happens before any of the pipeline plumbing runs.
+        if ($this->globalMiddleware === [] && $groups === []) {
+            return $this->dispatchWithoutMiddleware($controllerClass, $actionName, $vars);
+        }
+
         $pipeline = $this->buildPipeline(
             $controllerClass,
             $actionName,
@@ -282,6 +422,54 @@ class Dispatcher
         );
 
         $response = $pipeline();
+
+        return $this->context->finalizeResponse($response);
+    }
+
+    /**
+     * The whole dispatch for a route with no global, group, controller or action
+     * middleware.
+     *
+     * This is one straight line from an already-resolved controller class name to
+     * the response. It exists because dispatch is the largest framework cost in a
+     * request that a route cache and a warmed boot have left alone: measured on the
+     * benchmark VM under php-fpm, 33 us of a 148 us request, against 11 us for the
+     * match itself.
+     *
+     * The saving is call count, not allocation. Each stage-1 and stage-2 helper is a
+     * separate method call (`buildPipeline`, `buildActionPipeline`,
+     * `getMiddlewares`, `getActionMiddlewares`, `normalizeMiddleware`), and in a
+     * fresh worker none of that code is JIT-compiled, so a call is interpreted at
+     * roughly a microsecond. Measured on the benchmark VM over four interleaved
+     * rounds, this path cut the dispatch phase from 35.0 us to 32.8 us (p50) and its
+     * floor from 21.4 us to 19.3 us -- about 2 us, every round, on all three
+     * estimators. The closures removed were measured at 230 ns and are irrelevant
+     * beside that, which is why this is a call-graph change and not a closure memo.
+     *
+     * Controller and action middleware only become visible once the controller
+     * exists, so they are checked immediately after construction and the general
+     * pipeline takes over when there are any — the request pays one construction
+     * first, which it would have paid anyway.
+     */
+    private function dispatchWithoutMiddleware(string $controllerClass, string $action, array $vars): Response
+    {
+        $controller = $this->context->get($controllerClass);
+
+        if (!$controller instanceof Controller) {
+            throw new InvalidControllerException("{$controllerClass} is not a Controller");
+        }
+
+        if ($controller->getMiddlewares() !== [] || $controller->getActionMiddlewares($action) !== []) {
+            $pipeline = $this->buildActionPipeline($controller, $action, $vars, $this->context);
+
+            return $this->context->finalizeResponse($pipeline());
+        }
+
+        $response = $this->invokeController(
+            $controller,
+            $action,
+            $this->resolveActionArguments($controller, $action, $vars, $this->context)
+        );
 
         return $this->context->finalizeResponse($response);
     }

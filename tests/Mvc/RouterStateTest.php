@@ -617,7 +617,7 @@ class RouterStateTest extends TestCase
     /** The envelope the router writes, for tests that need to forge a file. */
     private function envelope(array $files, ?int $compiled = null): array
     {
-        return ['version' => 2, 'compiled' => $compiled ?? time(), 'files' => $files];
+        return ['version' => 3, 'compiled' => $compiled ?? time(), 'files' => $files];
     }
 
     private function writeState(string $path, array $state): void
@@ -638,7 +638,7 @@ class RouterStateTest extends TestCase
         $this->assertFileExists($cache, 'a miss writes the table, so the next process inherits it');
 
         $written = require $cache;
-        $this->assertSame(2, $written['__cache']['version']);
+        $this->assertSame(3, $written['__cache']['version']);
         $this->assertArrayHasKey($source, $written['__cache']['files']);
     }
 
@@ -734,10 +734,95 @@ class RouterStateTest extends TestCase
         $router->match('/x', 'GET');
     }
 
-    public function testAHandWrittenExportStateFileIsNeverFresh(): void
+    public function testRestoreAppliesACacheShapedTableWithoutTheSafetyScan(): void
     {
-        $cache  = $this->tmpPath('.php');
-        $source = $this->tmpSource();
+        $source = new Router();
+        $source->get('/echo', 'A::b')->setName('echo');
+        $source->get('/items/{id:int}', 'A::c');
+        $source->post('/items', 'A::d');
+
+        // Exactly what readIfFresh() hands restoreState(): exportState() plus the
+        // envelope writeCache() adds. The count is what selects the fast path, so the
+        // test must build the same shape or it would be testing the checked loop.
+        $state            = $source->exportState();
+        $state['__cache'] = $this->envelope([]);
+        $this->assertCount(12, $state, 'the cache-shaped table is the fast path');
+
+        $target = new Router();
+        $target->restoreState($state);
+
+        // A dropped key would not throw: it would leave that property at its
+        // constructor default and quietly change behaviour. Each is probed by the
+        // thing that reads it.
+        foreach (['/', '/echo', '/items/7'] as $probe) {
+            $this->assertEquals(
+                $source->match($probe, 'GET'),
+                $target->match($probe, 'GET'),
+                "restoreState() must reproduce the table for {$probe}",
+            );
+        }
+
+        // namedRoutes.
+        $this->assertSame('/echo', $target->urlFor('echo'));
+
+        // groups: the dynamic bucket is only reachable through the restored table.
+        $this->assertNotNull($target->match('/items/9', 'GET'));
+    }
+
+    public function testRestoreFastPathAndCheckedPathAgree(): void
+    {
+        $source = new Router();
+        $source->get('/echo', 'A::b')->setName('echo');
+        $source->get('/items/{id:int}', 'A::c');
+
+        $state            = $source->exportState();
+        $state['__cache'] = $this->envelope([]);
+
+        // The same table with one extra key: too many keys for the fast path, so this
+        // copy takes the checked loop. Both must produce an identical table.
+        $withExtra         = $state;
+        $withExtra['junk'] = true;
+
+        $fast    = (new Router())->restoreState($state);
+        $checked = (new Router())->restoreState($withExtra);
+
+        $this->assertEquals(
+            $fast->exportState(),
+            $checked->exportState(),
+            'the fast path must not diverge from the checked one',
+        );
+    }
+
+    public function testRestoreStillIgnoresAMalformedTable(): void
+    {
+        $target = new Router();
+        $target->get('/kept', 'A::b');
+
+        // Not the cache shape: the fast path must not engage, and the known-keys loop
+        // must leave the existing route alone rather than fail on the missing keys.
+        $target->restoreState(['static' => [], 'unexpected' => 1]);
+
+        $this->assertNull($target->match('/kept', 'GET'), 'the applied key is honoured');
+    }
+
+    public function testBuiltInValidatorsAreSharedBetweenRouters(): void
+    {
+        $first  = new Router();
+        $second = new Router();
+
+        // Shared closures are only safe because the array holding them is per-instance:
+        // replacing a type on one router must not be visible on another.
+        $this->assertSame($first->customTypes(), []);
+        $this->assertSame($second->customTypes(), []);
+
+        $first->type('slug', static fn($v) => \is_string($v));
+
+        $this->assertSame(['slug'], $first->customTypes());
+        $this->assertSame([], $second->customTypes(), 'a custom type must not leak');
+    }
+
+    public function testAHandWrittenExportStateFileIsNeverFresh(): void
+    {        $cache  = $this->tmpPath('.php');        $source = $this->tmpSource();
 
         // exportState() is pure table data. Without the envelope, freshness cannot be
         // computed, so the file must be ignored rather than trusted.

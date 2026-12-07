@@ -9,9 +9,7 @@ use Azera\Aop\InterceptorInterface;
 use Azera\Aop\Invocation;
 use Azera\Aop\ProxyFactory;
 use PHPUnit\Framework\TestCase;
-
-#[Advised]
-class AopCacheTarget
+class AopCacheTarget implements Advised
 {
     #[Retry(times: 1, backoff: 0)]
     public function work(): string
@@ -29,8 +27,7 @@ class AopCacheTarget
  * short-circuits and no file is written, which would make the assertions
  * vacuous rather than failing honestly.
  */
-#[Advised]
-class AopCacheTargetB
+class AopCacheTargetB implements Advised
 {
     #[Retry(times: 1, backoff: 0)]
     public function work(): string
@@ -38,9 +35,7 @@ class AopCacheTargetB
         return 'real';
     }
 }
-
-#[Advised]
-class AopCacheTargetC
+class AopCacheTargetC implements Advised
 {
     #[Retry(times: 1, backoff: 0)]
     public function work(): string
@@ -48,9 +43,7 @@ class AopCacheTargetC
         return 'real';
     }
 }
-
-#[Advised]
-class AopCacheTargetD
+class AopCacheTargetD implements Advised
 {
     #[Retry(times: 1, backoff: 0)]
     public function work(): string

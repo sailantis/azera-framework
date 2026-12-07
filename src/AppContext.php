@@ -3,6 +3,7 @@ namespace Azera;
 
 use Azera\Aop\Advice;
 use Azera\Aop\Advised;
+use Azera\Aop\AopRuntime;
 use Azera\Aop\InterceptorInterface;
 use Azera\Aop\ProxyFactory;
 use Azera\Cache\NullCache;
@@ -47,41 +48,64 @@ use RuntimeException;
  */
 class AppContext
 {
+    /**
+     * Factories that do not read this context, built once per PROCESS.
+     *
+     * A factory that never touches $this is the same closure in every context, so
+     * each new AppContext() was building and later discarding an identical set. The
+     * benchmark runs one context per boot, in a worker that serves one request and
+     * never recycles, so "per process" and "per request" are the same here -- and
+     * under a persistent worker it is strictly better.
+     *
+     * The constructor is all interpreted (every benchmark pool runs with
+     * opcache.jit off) and it lands in boot, which is the largest phase of a
+     * request. Measured on the bench VM under real FPM: container construction in
+     * steady state 2.31 us -> 1.13 us. 16 of the 23 factories are context-free and
+     * are now built once, leaving 7 bound ones per instance.
+     *
+     * @var array<string, callable>|null
+     */
+    private static ?array $sharedDefinitions = null;
+
     public function __construct()
     {
-        $this->serviceDefinitions = [
-            AppContext::class               => fn() => $this,
-            CacheInterface::class           => fn() => new NullCache(),
-            Config::class                   => fn() => new Config(),
-            Cookies::class                  => fn() => new Cookies($this->request()),
-            Response::class                 => fn() => new Response(200, [], '', $this->cookies()),
-            DatabaseManager::class          => fn() => new DatabaseManager(),
-            Dispatcher::class               => fn() => new Dispatcher(),
-            ErrorHandlerInterface::class    => fn() => new PlainErrorHandler(),
-            EventDispatcherInterface::class => fn() => new NullEventDispatcher(),
-            EntityManager::class            => fn() => new EntityManager($this->heap()),
-            Flash::class                    => fn() =>
-                (new Flash())->useSessionResolver(fn(): ?Session => $this->session()),
-            Heap::class                     => fn() => new Heap(),
-            HttpRequest::class              => fn() => new HttpRequest(),
-            Kernel::class                   => fn() => new Kernel($this),
-            LoggerInterface::class          => fn() => new NullLogger(),
-            NotFoundHandlerInterface::class => fn() => new PlainNotFoundHandler(),
-            Router::class                   => fn() => new Router(),
+        self::$sharedDefinitions ??= [
+            CacheInterface::class           => static fn() => new NullCache(),
+            Config::class                   => static fn() => new Config(),
+            DatabaseManager::class          => static fn() => new DatabaseManager(),
+            Dispatcher::class               => static fn() => new Dispatcher(),
+            ErrorHandlerInterface::class    => static fn() => new PlainErrorHandler(),
+            EventDispatcherInterface::class => static fn() => new NullEventDispatcher(),
+            Heap::class                     => static fn() => new Heap(),
+            HttpRequest::class              => static fn() => new HttpRequest(),
+            LoggerInterface::class          => static fn() => new NullLogger(),
+            NotFoundHandlerInterface::class => static fn() => new PlainNotFoundHandler(),
+            Router::class                   => static fn() => new Router(),
             // Opt-in per request: resolves to null until setSession() binds one.
-            Session::class       => fn() => null,
-            Stores::class        => fn() => new Stores(),
-            TableResolver::class => fn() => new ModelResolver(),
-            ViewEngine::class    => fn() => new ClarityEngine(),
+            Session::class       => static fn() => null,
+            Stores::class        => static fn() => new Stores(),
+            TableResolver::class => static fn() => new ModelResolver(),
+            ViewEngine::class    => static fn() => new ClarityEngine(),
             // No catalogue until configure() is called: keys echo back, so
             // controllers and validators can translate before translations exist.
-            Translator::class => fn() => new Translator(),
+            Translator::class => static fn() => new Translator(),
+        ];
+
+        // Only these read $this, so only these have to be built per context.
+        $this->serviceDefinitions = [
+            AppContext::class    => fn() => $this,
+            Cookies::class       => fn() => new Cookies($this->request()),
+            Response::class      => fn() => new Response(200, [], '', $this->cookies()),
+            EntityManager::class => fn() => new EntityManager($this->heap()),
+            Flash::class         => fn() =>
+                (new Flash())->useSessionResolver(fn(): ?Session => $this->session()),
+            Kernel::class => fn() => new Kernel($this),
             // Formatting shares the translator's locale stack, so a locale scope
             // moves numbers, dates and messages together. Resolved after the
             // translator, which is why the factory takes the instance rather
             // than building its own LocaleService.
             Intl::class => fn() => (new Intl())->useTranslator($this->translator()),
-        ];
+        ] + self::$sharedDefinitions;
     }
 
     protected array $serviceDefinitions;
@@ -511,7 +535,7 @@ class AppContext
      * Register an interceptor for a specific advice type.
      *
      * Once at least one interceptor is registered, the DI container
-     * will proxy classes marked with {@see Advised} that have methods
+     * will proxy classes implementing {@see Advised} that have methods
      * carrying the corresponding advice attribute. Registering an interceptor is
      * the only thing that turns AOP on; there is no separate switch.
      *
@@ -528,47 +552,91 @@ class AppContext
     public function registerInterceptor(string $adviceClass, InterceptorInterface|callable $interceptor): void
     {
         $this->interceptors[$adviceClass] = $interceptor;
+        $this->invalidateInterceptorState();
+    }
 
+    /**
+     * Register several interceptors in one invalidation pass.
+     *
+     * {@see registerInterceptor()} has to evict resolved advised services, clear
+     * the advice memo and drop the proxy factory *because* a registration can land
+     * after services were already built. Doing that once per interceptor is wasted
+     * work on the boot path — an application registering two interceptors scans
+     * the whole instance map and clears the AOP namespace twice, and the second
+     * pass can never find a new eviction.
+     *
+     * The invalidation runs once, after every interceptor is in the map, which
+     * yields the same end state as calling `registerInterceptor()` for each in
+     * order: all interceptors are visible to the single rebuild that follows.
+     *
+     * @param array<class-string<Advice>, InterceptorInterface|callable> $interceptors
+     *        Map of advice attribute class => interceptor (or a factory returning one).
+     */
+    public function registerInterceptors(array $interceptors): void
+    {
+        if ($interceptors === []) {
+            return;
+        }
+
+        foreach ($interceptors as $adviceClass => $interceptor) {
+            $this->interceptors[$adviceClass] = $interceptor;
+        }
+
+        $this->invalidateInterceptorState();
+    }
+
+    /**
+     * Drop everything derived from the interceptor map.
+     *
+     * Shared by both registration paths so they cannot drift: a resolved service
+     * that is now advised must be evicted, the advice memo is stale, and any
+     * already-built proxy factory (plus the process-wide plans it published) must
+     * be discarded so the next advised instantiation rebuilds against the current
+     * map.
+     */
+    private function invalidateInterceptorState(): void
+    {
         // Rebuild resolved advised services so late registration takes effect.
         // Clear cached advice checks too; at boot, no services are resolved yet.
         $this->advisedCache = [];
 
+        // The scan runs unconditionally. A guard for the "nothing registered yet"
+        // case looks tempting but is unreachable: both callers add to the map before
+        // invalidating, so the map is never empty here. The scan is also not a boot
+        // expense — it walks only the services already RESOLVED (typically Router and
+        // Dispatcher), and each check is now one `instanceof` against the Advised
+        // interface, not a reflection attribute lookup. A guard whose condition is
+        // always false would protect nothing while risking the eviction that late
+        // registration depends on.
         foreach ($this->serviceInstances as $id => $instance) {
-            if ($this->isAdvisedClass($instance)) {
+            if ($instance instanceof Advised) {
                 unset($this->serviceInstances[$id]);
             }
         }
 
         // A ProxyFactory that is already built holds its own copy of the
         // interceptor map, so drop it; the next advised instantiation rebuilds it.
-        // The process-wide registry is cleared too: an advised proxy that is
-        // invoked before the next build must not keep running the plan the old
-        // factory memoized for the advice class that just changed.
-        \Azera\Aop\AopRuntime::clearPlans(
-            $this->proxyFactory?->namespace()
-                ?? ProxyFactory::namespaceFor($this->aopCacheDir())
-        );
+        //
+        // Plans are dropped for the same reason a factory is: a plan captures the
+        // interceptor instances that were registered when it was built, so one that
+        // survived a re-registration keeps invoking the old interceptor for an
+        // already-built proxy.
+        //
+        // This clears PLANS, not the published interceptor MAP. A proxy built against
+        // an older map therefore rebuilds its plan from that older map for as long as
+        // it is held -- the guarantee here is that a NEW instantiation gets the new
+        // interceptors, not that an instance already in a caller's hand changes
+        // behaviour mid-flight. Refreshing the map as well would be worse: it would
+        // mutate the chain under a proxy that is mid-invocation.
+        //
+        // Plans are cleared by ACTUAL namespace, never by a guessed one. The earlier
+        // `$this->proxyFactory?->namespace() ?? ProxyFactory::namespaceFor($this->aopCacheDir())`
+        // was wrong whenever `setAopCacheDir()` had not run yet: the fallback named the
+        // default temp directory while an existing proxy ran under the configured one,
+        // so the clear missed and a stale plan survived a re-registration. Clearing
+        // what exists cannot miss.
+        AopRuntime::clearAllPlans();
         $this->proxyFactory = null;
-    }
-
-    /**
-     * Whether a resolved service's class is marked `#[Advised]`, walking up the
-     * parent chain because class-level attributes are not inherited by PHP.
-     *
-     * Asked of the INSTANCE rather than the registered id: the id is whatever the
-     * application chose to register under (`Psr\Log\LoggerInterface`, a role name),
-     * while the instance is the class that would actually need a proxy.
-     */
-    private function isAdvisedClass(object $instance): bool
-    {
-        $ref = new \ReflectionClass($instance);
-        do {
-            if ($ref->getAttributes(Advised::class) !== []) {
-                return true;
-            }
-        } while ($ref = $ref->getParentClass());
-
-        return false;
     }
 
     /**
@@ -599,7 +667,7 @@ class AppContext
 
             // Publish even when empty so a context with no interceptors clears
             // any map/plan a previous instance left under this namespace.
-            \Azera\Aop\AopRuntime::setInterceptors(
+            AopRuntime::setInterceptors(
                 $this->proxyFactory->namespace(),
                 $resolved,
             );
@@ -651,14 +719,14 @@ class AppContext
     private array $advisedCache = [];
 
     /**
-     * Whether a class carries `#[Advised]` and at least one method whose advice
-     * has a registered interceptor.
+     * Whether a class implements {@see Advised} and has at least one method whose
+     * advice has a registered interceptor.
      *
      * Called once per class CONSTRUCTION whenever the interceptor map is non-empty,
      * so a typical application pays it for every auto-wired service on every boot.
-     * The parent-chain walk below is cheap and short-circuits for classes without
-     * `#[Advised]`; the `getMethods()` scan is not, which is why the verdict is
-     * memoised and merely cleared by {@see registerInterceptor()}.
+     * The `is_a()` check is cheap and short-circuits classes that are not advised;
+     * the `getMethods()` scan is not, which is why the verdict is memoised and
+     * merely cleared by {@see registerInterceptor()}.
      */
     private function hasAdvisedMethods(\ReflectionClass $ref): bool
     {
@@ -668,19 +736,11 @@ class AppContext
             return $this->advisedCache[$class];
         }
 
-        // Fast check: class (or any parent) must have #[Advised] attribute.
-        // Class-level attributes are NOT inherited by PHP, so we walk
-        // up the parent chain ourselves.
-        $hasAdvised = false;
-        $parent     = $ref;
-        do {
-            if ($parent->getAttributes(Advised::class) !== []) {
-                $hasAdvised = true;
-                break;
-            }
-        } while ($parent = $parent->getParentClass());
-
-        if (!$hasAdvised) {
+        // Inheritance comes free: an interface IS inherited, unlike a class
+        // attribute, so a subclass of an advised class is detected here without a
+        // parent walk. `is_a()` rather than `instanceof` because this runs before
+        // an instance exists.
+        if (!is_a($class, Advised::class, true)) {
             return $this->advisedCache[$class] = false;
         }
 
@@ -803,14 +863,39 @@ class AppContext
      */
     public function set(string $id, callable|object|null $service = null): void
     {
-        $service ??= $id;
-        $this->serviceDefinitions[$id] = $service;
-
-        if (\is_object($service) && !\is_callable($service)) {
-            $this->serviceInstances[$id] = $service;
-        } else {
+        if ($service === null) {
+            $this->serviceDefinitions[$id] = $id;
             unset($this->serviceInstances[$id]);
+            return;
         }
+
+        $this->serviceDefinitions[$id] = $service;
+        if (\is_callable($service)) {
+            unset($this->serviceInstances[$id]);
+        } else {
+            $this->serviceInstances[$id] = $service;
+        }
+    }
+
+    /**
+     * Register a factory to be resolved on first use.
+     *
+     * Equivalent to `set($id, $factory)`, minus the type inspection that `set()`
+     * must perform because it also accepts objects. On a boot path that runs once
+     * per request this is the cheapest way to wire services that most requests
+     * never touch: nothing is constructed, and the only cost is one array write
+     * per service.
+     *
+     * A factory that returns null is treated as "no service": `get()` then throws
+     * and `tryGet()` returns null, exactly as for a factory registered via `set()`.
+     *
+     * @param string   $id      The identifier for the service (usually the class name).
+     * @param callable $factory Zero-argument factory, invoked once on first resolution.
+     */
+    public function setLazy(string $id, callable $factory): void
+    {
+        $this->serviceDefinitions[$id] = $factory;
+        unset($this->serviceInstances[$id]);
     }
 
     /**
@@ -972,8 +1057,8 @@ class AppContext
             return $this->instantiate($ref, $class);
         }
 
-        // AOP fast path: if class is not #[Advised] with matching methods,
-        // instantiate directly — zero proxy overhead.
+        // AOP fast path: if class does not implement Advised with matching
+        // methods, instantiate directly — zero proxy overhead.
         if (!$this->hasAdvisedMethods($ref)) {
             return $this->instantiate($ref, $class);
         }

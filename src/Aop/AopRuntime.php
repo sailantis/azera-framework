@@ -69,6 +69,20 @@ final class AopRuntime
     }
 
     /**
+     * Forget every memoized plan, whatever namespace it was published under.
+     *
+     * Used when the interceptor map changes and the affected namespace cannot be
+     * named reliably. A caller that knows the namespace should prefer
+     * {@see clearPlans()}, which leaves other factories alone; this one is for the
+     * case where the answer would have to be GUESSED — a wrong guess does not throw,
+     * it silently leaves a plan that keeps invoking the interceptor it captured.
+     */
+    public static function clearAllPlans(): void
+    {
+        self::$plans = [];
+    }
+
+    /**
      * Return the memoized plan for a method in a namespace.
      *
      * The generated proxy supplies advice arguments and parameter names read at

@@ -1,7 +1,38 @@
 # Upgrading to 0.8
 
-Version 0.8 changes how cookies are emitted; all other changes are additive. The
-constructor remains public.
+Version 0.8 updates cookie emission, changes the `Advised` AOP marker to an interface,
+and adds route context groups. The cookie constructor remains public.
+
+## `Advised` is now an interface
+
+Replace the `#[Advised]` class attribute with `implements Advised`:
+
+```php
+// Before
+#[\Azera\Aop\Advised]
+class BillingService
+{
+    #[Transactional]
+    public function charge(Account $a): void { ... }
+}
+
+// After
+use Azera\Aop\Advised;
+
+class BillingService implements Advised
+{
+    #[Transactional]
+    public function charge(Account $a): void { ... }
+}
+```
+
+The advice attributes (`#[Transactional]`, `#[Cache]`, `#[Log]`, and `#[Retry]`) are
+unchanged. Classes that still use `#[Advised]` compile but are not proxied; their
+advised methods therefore run without the associated interception.
+
+Class attributes are not inherited, so the previous implementation checked parent
+classes in `AppContext::build()` and `AppContext::hasAdvisedMethods()`. The interface
+is inherited, allowing AOP detection to use `is_a()` and include subclasses.
 
 ## Cookie emission follows write intent
 

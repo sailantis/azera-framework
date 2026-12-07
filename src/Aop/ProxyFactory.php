@@ -615,7 +615,11 @@ class ProxyFactory
     }
 
     /**
-     * Collect advised public and protected methods declared by the target class.
+     * Collect advised public and protected methods reachable from the target class.
+     *
+     * Inherited methods are included: `Advised` is inherited by the engine, so a
+     * subclass of an advised class must keep the advice. Overrides delegate via
+     * `parent::`, which reaches the original declaration.
      *
      * Advice arguments are read at build time and embedded in generated source.
      *
@@ -632,9 +636,10 @@ class ProxyFactory
             if ($method->isStatic()) {
                 continue;
             }
-            if ($method->getDeclaringClass()->getName() !== $ref->getName()) {
-                continue;
-            }
+            // Inherited methods are included: `Advised` is inherited by the engine,
+            // so a subclass of an advised class must keep the advice. `getMethods()`
+            // returns each method once, under its most-derived declaration, so an
+            // override that drops the attribute is correctly left unadvised.
 
             /** @var array<class-string<Advice>, array<string, mixed>> $matchingAdvices */
             $matchingAdvices = [];

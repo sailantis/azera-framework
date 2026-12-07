@@ -220,6 +220,73 @@ class Console
     }
 
     /**
+     * The context groups this command line activated.
+     *
+     * @var list<string>
+     */
+    protected array $activatedContexts = [];
+
+    /**
+     * Apply a `--context` selection and validate it against what exists in the
+     * container.
+     *
+     * `get()` auto-wires any class name, so a task whose dependencies were never
+     * registered still constructs — with null implementations inside — which is
+     * exactly the silent failure this feature exists to prevent. Naming a group
+     * that is not declared is therefore an error; naming one that wires nothing is
+     * the application's business and is not second-guessed here.
+     *
+     * @param string|null $selection Comma-separated names, or null for all.
+     *
+     * @return list<string> The groups activated.
+     * @throws \InvalidArgumentException When a requested group is not declared.
+     */
+    protected function activateContextsForCommand(?string $selection): array
+    {
+        $dispatcher = \Azera\AppContext::instance()->dispatcher();
+
+        if ($selection === null) {
+            $dispatcher->activateAllContexts();
+
+            return $this->activatedContexts = $dispatcher->activeContexts();
+        }
+
+        $names = array_values(array_filter(
+            array_map('trim', explode(',', $selection)),
+            static fn(string $n): bool => $n !== '',
+        ));
+
+        $declared = array_keys($dispatcher->declaredContextGroups());
+
+        foreach ($names as $name) {
+            if (!\in_array($name, $declared, true)) {
+                throw new \InvalidArgumentException(sprintf(
+                    'Unknown context group "%s". Declared: %s. '
+                        . 'Omit --context to activate all of them.',
+                    $name,
+                    $declared === [] ? '(none)' : implode(', ', $declared),
+                ));
+            }
+        }
+
+        $dispatcher->activateContexts($names);
+
+        return $this->activatedContexts = $dispatcher->activeContexts();
+    }
+
+    /**
+     * The context groups this command line activated, in activation order.
+     *
+     * @return list<string>
+     */
+    public function activatedContexts(): array
+    {
+        return $this->activatedContexts;
+    }
+
+    /**
+
+    /**
      * Primary entry point. Accepts the full argv slice (without the script
      * name) and handles global flags before positional dispatch.
      *
@@ -352,6 +419,41 @@ class Console
             return;
         }
 
+        // Parse options first, because --context must be honoured before the task
+        // is constructed: its constructor, `$middlewares` and `$interceptors` can all
+        // resolve services, and a console never matched a route, so nothing has
+        // activated that wiring yet.
+        [$params, $options] = $this->splitArgs($params);
+
+        // Context groups.
+        //
+        // `--context=aop,db2` narrows the set; omitting it activates every declared
+        // group, which is the console equivalent of booting the full container (and
+        // what Laravel and Symfony consoles do). Activating nothing would be the
+        // worst default: `LoggerInterface` would quietly resolve to `NullLogger` and
+        // a task that audits or exports would produce nothing and exit 0.
+        $selection = $options['context'] ?? null;
+
+        if ($selection === true) {
+            // `--context` with no value is a typo for `--context=...`; reading it as
+            // "all" would hide the mistake.
+            $this->stderrln('--context needs a value: --context=aop,db2. Omit it to activate every group.');
+            $this->exitCode = 1;
+
+            return;
+        }
+
+        try {
+            $this->activateContextsForCommand(\is_string($selection) ? $selection : null);
+        } catch (\InvalidArgumentException $error) {
+            $this->stderrln($error->getMessage());
+            // A refused command must be visible to CI and cron. Exiting 0 on a bad
+            // flag is the same class of silence this feature exists to remove.
+            $this->exitCode = 1;
+
+            return;
+        }
+
         $task = new $class();
         if (!$task instanceof Task) {
             $this->stderrln("Task class '{$class}' is not a valid Task.");
@@ -387,9 +489,8 @@ class Console
             }
         }
 
-        // call method with params
-        [$params, $options] = $this->splitArgs($params);
-
+        // Options were parsed above, before the task was constructed, so
+        // `--context` could be honoured first. Positional params are unchanged.
         $task->options = $options;
         $task->console = $this;
 

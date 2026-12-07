@@ -227,4 +227,71 @@ class AppContextAccessorsTest extends TestCase
         $this->assertSame($em, $ctx->entityManager());
         $this->assertSame($heap, $ctx->heap());
     }
+
+    /**
+     * `setLazy()` holds a factory, not an instance, and resolves it once.
+     *
+     * Boot runs once per request under FPM, so the point of the method is that
+     * nothing is constructed until the service is actually used. It must still
+     * memoise, or a route that resolves the same service twice would get two.
+     */
+    public function testSetLazyDefersConstructionUntilFirstUse(): void
+    {
+        $ctx     = AppContext::instance();
+        $built   = 0;
+        $factory = static function () use (&$built): object {
+            $built++;
+
+            return new \stdClass();
+        };
+
+        $ctx->setLazy('lazy.service', $factory);
+
+        $this->assertSame(0, $built, 'registering must not invoke the factory');
+
+        $first = $ctx->get('lazy.service');
+
+        $this->assertSame(1, $built);
+        $this->assertSame($first, $ctx->get('lazy.service'), 'resolution is memoised');
+        $this->assertSame(1, $built);
+    }
+
+    /**
+     * One closure registered under two ids yields one instance.
+     *
+     * This is how an application shares a service under its concrete class and
+     * its interface without eagerly constructing it.
+     */
+    public function testSetLazySharesOneInstanceAcrossIds(): void
+    {
+        $ctx     = AppContext::instance();
+        $factory = static function (): object {
+            static $instance = null;
+
+            return $instance ??= new \stdClass();
+        };
+
+        $ctx->setLazy('shared.one', $factory);
+        $ctx->setLazy('shared.two', $factory);
+
+        $this->assertSame($ctx->get('shared.one'), $ctx->get('shared.two'));
+    }
+
+    /**
+     * `setLazy()` replaces an already-resolved instance, so it cannot silently
+     * keep serving the object registered earlier.
+     */
+    public function testSetLazyReplacesAResolvedInstance(): void
+    {
+        $ctx = AppContext::instance();
+        $ctx->set('replace.me', $original = new \stdClass());
+
+        $this->assertSame($original, $ctx->get('replace.me'));
+
+        $ctx->setLazy('replace.me', static fn(): object => $replacement = new \stdClass());
+
+        $resolved = $ctx->get('replace.me');
+
+        $this->assertNotSame($original, $resolved);
+    }
 }

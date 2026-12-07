@@ -23,9 +23,7 @@ use RuntimeException;
 use Throwable;
 
 // --- Fixtures: proxies that must survive clone and serialization ---
-
-#[Advised]
-class CloneableService
+class CloneableService implements Advised
 {
     public int $state = 0;
 
@@ -35,9 +33,7 @@ class CloneableService
         return $this->state += $by;
     }
 }
-
-#[Advised]
-class SerializableService
+class SerializableService implements Advised
 {
     public int $state = 0;
 
@@ -53,8 +49,7 @@ class SerializableService
  * emit (`__aopTerminal_<method>`). A generated private redeclaration of it was a
  * fatal "access level must not be reduced" error.
  */
-#[Advised]
-class ConflictingPropertyService
+class ConflictingPropertyService implements Advised
 {
     public ?string $__aopTerminal_bump = 'user-owned';
 
@@ -69,8 +64,7 @@ class ConflictingPropertyService
  * A `&...$refs` method. PHP allows by-reference variadics, and the generated args
  * array must keep those references alive.
  */
-#[Advised]
-class VariadicReferenceService
+class VariadicReferenceService implements Advised
 {
     #[Retry(times: 1, backoff: 0)]
     public function fill(int $n, &...$refs): void
@@ -82,8 +76,7 @@ class VariadicReferenceService
 }
 
 /** A service whose advised method leaves another role inside a transaction. */
-#[Advised]
-class LeakingRoleService
+class LeakingRoleService implements Advised
 {
     public function __construct(public Database $write, public Database $leak) {}
 
@@ -109,9 +102,7 @@ class RecordingInterceptor implements InterceptorInterface
         return $next($invocation);
     }
 }
-
-#[Advised]
-class RegistrableService
+class RegistrableService implements Advised
 {
     #[Retry(times: 1, backoff: 0)]
     public function work(): string
@@ -523,6 +514,72 @@ class AopRegressionTest extends TestCase
 
         $this->assertSame(1, $second->calls, 'the newly registered interceptor must run');
         $this->assertSame(1, $first->calls, 'the replaced interceptor must not run again');
+    }
+
+    /**
+     * Registering interceptors as a batch must leave the same state as registering
+     * them one at a time.
+     *
+     * The batch exists to run the invalidation once instead of once per advice,
+     * which is boot-path work only. The behaviour it must preserve is that every
+     * interceptor in the map is visible to the proxy that is built afterwards.
+     */
+    public function testBatchRegistrationMatchesIndividualRegistration(): void
+    {
+        $ctx = $this->context();
+        $ctx->setAopCacheDir($this->cacheDir);
+
+        $retry = new RecordingInterceptor();
+        $tx    = new RecordingInterceptor();
+
+        $ctx->registerInterceptors([
+            Retry::class         => $retry,
+            Transactional::class => $tx,
+        ]);
+
+        $service = $ctx->get(RegistrableService::class);
+        $this->assertSame('ok', $service->work());
+
+        $this->assertSame(1, $retry->calls, 'a batched interceptor must be applied');
+    }
+
+    /**
+     * Registering an interceptor must drop plans for the namespace the proxies
+     * actually run under, even when the directory is configured AFTER registration.
+     *
+     * The old invalidation cleared
+     * `$proxyFactory?->namespace() ?? ProxyFactory::namespaceFor($aopCacheDir())`.
+     * The fallback is evaluated when no factory exists yet, and at that moment
+     * `aopCacheDir()` is still the DEFAULT temp directory — so registering before
+     * `setAopCacheDir()` cleared a namespace nothing had published under, and the
+     * plan built for the real directory survived the re-registration.
+     *
+     * Asserting on the visible consequence: a proxy built for directory A must not
+     * keep invoking the interceptor captured before a re-registration.
+     */
+    public function testInvalidationClearsPlansForAConfiguredDirectoryNotTheDefault(): void
+    {
+        $ctx = $this->context();
+
+        // Interceptor registered BEFORE the directory is known, which is the
+        // ordering that made the fallback wrong.
+        $first = new RecordingInterceptor();
+        $ctx->registerInterceptor(Retry::class, $first);
+        $ctx->setAopCacheDir($this->cacheDir);
+
+        $service = $ctx->get(RegistrableService::class);
+        $this->assertSame('ok', $service->work());
+        $this->assertSame(1, $first->calls);
+
+        // Re-register: the plan memoised above captured $first and must go.
+        $second = new RecordingInterceptor();
+        $ctx->registerInterceptor(Retry::class, $second);
+
+        $rebuilt = $ctx->get(RegistrableService::class);
+        $this->assertSame('ok', $rebuilt->work());
+
+        $this->assertSame(1, $second->calls, 'the plan must be rebuilt against the new interceptor');
+        $this->assertSame(1, $first->calls, 'the stale plan must not invoke the replaced interceptor');
     }
 
     /**

@@ -50,6 +50,67 @@ class DTNullController extends Controller
     }
 }
 
+/** Declares middleware of its own, which only the post-construction check can see. */
+class DTControllerMiddlewareController extends Controller
+{
+    public function __construct()
+    {
+        $this->middlewares = [static fn(): MiddlewareInterface => new DTMarkerMiddleware('CTRL')];
+    }
+
+    public function act()
+    {
+        return 'act';
+    }
+}
+
+/** Declares action middleware for one action only. */
+class DTActionMiddlewareController extends Controller
+{
+    public function __construct()
+    {
+        $this->actionMiddlewares['act'] = [static fn(): MiddlewareInterface => new DTMarkerMiddleware('ACT')];
+    }
+
+    public function act()
+    {
+        return 'act';
+    }
+}
+
+/** Appends its suffix to the body, so a test can see it ran and in what order. */
+class DTMarkerMiddleware implements MiddlewareInterface
+{
+    public function __construct(private string $suffix = '') {}
+
+    public function process(AppContext $context, callable $next): ?Response
+    {
+        $r = $next();
+        if ($r instanceof Response) {
+            $r->write('-' . $this->suffix);
+        }
+        return $r;
+    }
+}
+
+/** Runs the pipeline and changes nothing, used to force the general path. */
+class DTPassThroughMiddleware implements MiddlewareInterface
+{
+    public function process(AppContext $context, callable $next): ?Response
+    {
+        return $next();
+    }
+}
+
+/** Not a Controller, to pin that the fast path still rejects one. */
+class DTNotAController
+{
+    public function act()
+    {
+        return 'nope';
+    }
+}
+
 class GMW implements MiddlewareInterface
 {
     public function process(AppContext $context, callable $next): ?Response
@@ -446,5 +507,166 @@ class DispatcherTest extends TestCase
         $this->assertSame('GET, POST, OPTIONS', $res->getHeader('Allow'));
         $this->assertSame('GET, POST, OPTIONS', $res->getHeader('Access-Control-Allow-Methods'));
         $this->assertSame('*', $res->getHeader('Access-Control-Allow-Headers'));
+    }
+
+    // -------------------------------------------------------------------------
+    //  The no-middleware fast path
+    //
+    //  A route with no global, group, controller or action middleware skips the
+    //  pipeline entirely. That path is only safe if it is indistinguishable from
+    //  the general one, so each test below asserts the two agree.
+    // -------------------------------------------------------------------------
+
+    /**
+     * The controller's own middleware still runs on the fast path.
+     *
+     * A controller only reveals its middleware once constructed, so the fast path
+     * checks immediately afterwards. Dropping that check would silently skip
+     * controller middleware on the most common kind of route.
+     */
+    public function testControllerMiddlewareRunsEvenWithoutGlobalOrGroupMiddleware(): void
+    {
+        $context = new AppContext();
+        AppContext::setInstance($context);
+
+        $disp = new Dispatcher();
+        $disp->setBaseNamespace('\\Azera\\Tests\\Mvc');
+
+        $res = $disp->dispatch([
+            'vars'     => [],
+            'override' => [
+                'namespace'  => '\\Azera\\Tests\\Mvc',
+                'controller' => 'DTControllerMiddlewareController',
+                'action'     => 'act',
+            ],
+            'groups'   => [],
+        ]);
+
+        $this->assertSame('act-CTRL', $res->getBody(), 'controller middleware must run');
+    }
+
+    public function testActionMiddlewareRunsEvenWithoutGlobalOrGroupMiddleware(): void
+    {
+        $context = new AppContext();
+        AppContext::setInstance($context);
+
+        $disp = new Dispatcher();
+        $disp->setBaseNamespace('\\Azera\\Tests\\Mvc');
+
+        $res = $disp->dispatch([
+            'vars'     => [],
+            'override' => [
+                'namespace'  => '\\Azera\\Tests\\Mvc',
+                'controller' => 'DTActionMiddlewareController',
+                'action'     => 'act',
+            ],
+            'groups'   => [],
+        ]);
+
+        $this->assertSame('act-ACT', $res->getBody(), 'action middleware must run');
+    }
+
+    /**
+     * Every action return shape maps to the same response on both paths.
+     *
+     * @dataProvider returnShapeProvider
+     */
+    public function testTheFastPathMatchesTheGeneralPathForEveryReturnShape(string $controller): void
+    {
+        $context = new AppContext();
+        AppContext::setInstance($context);
+
+        $disp = new Dispatcher();
+        $disp->setBaseNamespace('\\Azera\\Tests\\Mvc');
+
+        $routeInfo = [
+            'vars'     => [],
+            'override' => [
+                'namespace'  => '\\Azera\\Tests\\Mvc',
+                'controller' => $controller,
+                'action'     => 'act',
+            ],
+            'groups'   => [],
+        ];
+
+        // Fast path: no global middleware, no groups.
+        $fast = $disp->dispatch($routeInfo);
+
+        // General path: the same route, but with a global middleware that is a
+        // pass-through. Anything the fast path changed would show up here.
+        AppContext::reset();
+        $context = new AppContext();
+        AppContext::setInstance($context);
+        $forced = new Dispatcher();
+        $forced->setBaseNamespace('\\Azera\\Tests\\Mvc');
+        $forced->addMiddleware(new DTPassThroughMiddleware());
+
+        $general = $forced->dispatch($routeInfo);
+
+        $this->assertSame($general->getStatus(), $fast->getStatus(), 'status must agree');
+        $this->assertSame($general->getBody(), $fast->getBody(), 'body must agree');
+    }
+
+    public static function returnShapeProvider(): array
+    {
+        return [
+            'Response returned' => ['DTResponseController'],
+            'string returned'   => ['DTStringController'],
+            'array returned'    => ['DTArrayController'],
+            'int returned'      => ['DTIntController'],
+            'null returned'     => ['DTNullController'],
+        ];
+    }
+
+    /**
+     * A non-Controller class is rejected on the fast path too.
+     *
+     * The general path raises this from inside the core handler; the fast path
+     * constructs the controller itself, so it has to make the same check.
+     */
+    public function testTheFastPathStillRejectsANonControllerClass(): void
+    {
+        $context = new AppContext();
+        AppContext::setInstance($context);
+
+        $disp = new Dispatcher();
+        $disp->setBaseNamespace('\\Azera\\Tests\\Mvc');
+
+        $this->expectException(\Azera\Core\Exceptions\InvalidControllerException::class);
+
+        $disp->dispatch([
+            'vars'     => [],
+            'override' => [
+                'namespace'  => '\\Azera\\Tests\\Mvc',
+                'controller' => 'DTNotAController',
+                'action'     => 'act',
+            ],
+            'groups'   => [],
+        ]);
+    }
+
+    /**
+     * A route WITH group middleware does not take the fast path.
+     */
+    public function testGroupMiddlewareKeepsTheGeneralPath(): void
+    {
+        $context = new AppContext();
+        AppContext::setInstance($context);
+
+        $disp = new Dispatcher();
+        $disp->setBaseNamespace('\\Azera\\Tests\\Mvc');
+        $disp->defineMiddlewareGroup('grp', [new GRPMW()]);
+
+        $res = $disp->dispatch([
+            'vars'     => [],
+            'override' => [
+                'namespace'  => '\\Azera\\Tests\\Mvc',
+                'controller' => 'DTStringController',
+                'action'     => 'act',
+            ],
+            'groups'   => ['grp'],
+        ]);
+
+        $this->assertSame('hello-GR', $res->getBody());
     }
 }

@@ -14,8 +14,7 @@ namespace Azera\Aop;
  *
  * Example:
  * ```php
- * #[Advised]
- * class UserService
+ * class UserService implements Advised
  * {
  *     #[Cache(ttl: 300)]
  *     public function getProfile(int $userId): Profile { ... }

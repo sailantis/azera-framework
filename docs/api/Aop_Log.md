@@ -9,8 +9,7 @@ any exceptions. Useful for debugging and audit trails.
 
 Example:
 ```php
-#[Advised]
-class PaymentService
+class PaymentService implements Advised
 {
     #[Log(level: 'info')]
     public function processPayment(Payment $p): Result { ... }

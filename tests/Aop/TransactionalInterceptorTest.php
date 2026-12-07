@@ -14,9 +14,7 @@ use Azera\Db\DatabaseManager;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Throwable;
-
-#[Advised]
-class TransactionalService
+class TransactionalService implements Advised
 {    public function __construct(public Database $db) {}
 
     #[Transactional]
@@ -56,8 +54,7 @@ class TransactionalService
 /**
  * Fixture for connection-role validation: names a role that does not exist.
  */
-#[Advised]
-class UnknownRoleService
+class UnknownRoleService implements Advised
 {
     public function __construct(public Database $db) {}
 

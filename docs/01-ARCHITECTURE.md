@@ -160,7 +160,7 @@ All subsystems are **zero-cost when unused** — each accessor lazily returns a 
 
 Azera supports declarative cross-cutting concerns via PHP 8 attributes:
 
-- `#[Advised]` marks a class for proxy generation
+- `Azera\Aop\Advised` (an interface) marks a class for proxy generation
 - `#[Transactional]` wraps methods in DB transactions
 - `#[Cache]` caches method return values
 - `#[Retry]` retries on failure with backoff

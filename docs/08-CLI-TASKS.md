@@ -238,6 +238,49 @@ $dryRun = !$this->option('apply', false);
 
 ---
 
+## Context Groups on the Command Line
+
+A web request activates the groups required by its matched route (see the AOP and boot
+documentation). Since a console command has no matched route, it activates groups
+**before constructing the task**, allowing the constructor, `$middlewares`, and
+`$interceptors` to resolve services.
+
+By default, the console activates every declared group:
+
+```
+azera migrate:run
+```
+
+Use `--context` with a comma-separated list to select specific groups:
+
+```
+azera migrate:run --context=db2      # only `db2`
+azera migrate:run --context=aop,db2  # both
+```
+
+The default activates all groups so tasks receive their configured services. Without
+activation, optional services such as `LoggerInterface` and `CacheInterface` may resolve
+to null implementations, while database or view services may fail when used.
+
+Unknown group names print the declared names and exit with status 1. A valueless
+`--context` also exits with status 1.
+
+Declare groups on the dispatcher in your bootstrap, alongside the other container
+wiring:
+
+```php
+$dispatcher = $ctx->dispatcher();
+
+$dispatcher->defineContextGroup('db2', function (AppContext $ctx): void {
+    $ctx->dbManager()->set('read', new Database(dsn: 'mysql:host=replica;...'));
+});
+```
+
+Resident workers do not need this command-line activation. Their dispatcher activates
+groups lazily when a request requires them.
+
+---
+
 ## Middleware and AOP Interceptors
 
 Instead of lifecycle hooks, tasks use the same **middleware** model as controllers, plus optional **AOP interceptors** for cross-cutting behavior. `Console` composes these into a pipeline around every action invocation:

@@ -42,9 +42,7 @@ class MarkerInterceptor implements \Azera\Aop\InterceptorInterface
         return $next($invocation);
     }
 }
-
-#[Advised]
-class TtlSixtyService
+class TtlSixtyService implements Advised
 {
     #[Cache(ttl: 60)]
     #[Marker('sixty')]
@@ -53,9 +51,7 @@ class TtlSixtyService
         return 'v' . $id;
     }
 }
-
-#[Advised]
-class TtlNineThousandService
+class TtlNineThousandService implements Advised
 {
     #[Cache(ttl: 9000)]
     #[Marker('ninetysix')]
@@ -64,9 +60,7 @@ class TtlNineThousandService
         return 'v' . $id;
     }
 }
-
-#[Advised]
-class PositionalAdviceService
+class PositionalAdviceService implements Advised
 {
     #[Retry(3, 0)]
     public function work(): string
@@ -74,9 +68,7 @@ class PositionalAdviceService
         return 'done';
     }
 }
-
-#[Advised]
-class EnumArgumentService
+class EnumArgumentService implements Advised
 {
     #[Marker(marker: 'enum-carrying')]
     public function work(): string
@@ -84,9 +76,7 @@ class EnumArgumentService
         return 'done';
     }
 }
-
-#[Advised]
-class PrunableService
+class PrunableService implements Advised
 {
     #[Marker('prunable')]
     public function work(): string
@@ -102,8 +92,7 @@ class PrunableService
  * generate different sources. Sorting the advice map for tidiness would make them
  * identical and silently swap the chain.
  */
-#[Advised]
-class MarkerThenRetryService
+class MarkerThenRetryService implements Advised
 {
     #[Marker('first')]
     #[Retry(times: 2, backoff: 0)]
@@ -112,9 +101,7 @@ class MarkerThenRetryService
         return 'done';
     }
 }
-
-#[Advised]
-class RetryThenMarkerService
+class RetryThenMarkerService implements Advised
 {
     #[Retry(times: 2, backoff: 0)]
     #[Marker('first')]
@@ -123,9 +110,7 @@ class RetryThenMarkerService
         return 'done';
     }
 }
-
-#[Advised]
-class OtherPrunableService
+class OtherPrunableService implements Advised
 {
     #[Marker('other')]
     public function work(): string
@@ -133,9 +118,7 @@ class OtherPrunableService
         return 'done';
     }
 }
-
-#[Advised]
-class WhitespaceArgumentService
+class WhitespaceArgumentService implements Advised
 {
     #[Marker("a  b\tc\nd")]
     public function work(): string
@@ -143,9 +126,7 @@ class WhitespaceArgumentService
         return 'done';
     }
 }
-
-#[Advised]
-class ArrayArgumentService
+class ArrayArgumentService implements Advised
 {
     #[\Azera\Aop\Cache(ttl: 60, key: 'user_{id}')]
     public function work(): string
