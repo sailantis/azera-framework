@@ -12,6 +12,7 @@ use Azera\Db\DatabaseManager;
 use Azera\Orm\EntityManager;
 use Azera\Orm\FastHydrator;
 use Azera\Orm\Metadata;
+use Azera\Orm\Model;
 use Azera\Orm\Storage\PdoStore;
 use Azera\Orm\Storage\Stores;
 use Azera\Tests\Db\TestDatabase;
@@ -19,6 +20,12 @@ use Azera\Tests\Orm\Fixtures\Article;
 use Azera\Tests\Orm\Fixtures\ArticleWithRelations;
 use Azera\Tests\Orm\Fixtures\Author;
 use PHPUnit\Framework\TestCase;
+
+/** A model that declares no key at all (the no-PK INSERT path). */
+class KeylessWriteModel extends Model
+{
+    public $title;
+}
 
 /**
  * A facade `save()` must write ONE entity, not the whole heap.
@@ -200,6 +207,193 @@ class EntitySaveScopeTest extends TestCase
             $tables,
             'a scheduled belongsTo OWNER must still be flushed with its dependent, '
             . 'otherwise the FK has no parent row to point at',
+        );
+    }
+
+    /* -------------------------------------------------------------
+     *  insert() / update() — explicit intent
+     *
+     *  save() infers INSERT-vs-UPDATE from the identity (all ID fields
+     *  set = UPDATE), so an in-memory entity carrying a caller-assigned
+     *  key is adopted as MANAGED and its write is an UPDATE against a row
+     *  that may not exist: zero rows affected, no error, nothing written.
+     *  insert()/update() remove that inference.
+     * ------------------------------------------------------------- */
+
+    /** @return list<string> */
+    private function writeStatements(): array
+    {
+        return array_values(array_map(
+            fn(array $q): string => preg_replace('/\s+/', ' ', trim($q['sql'])),
+            array_filter(
+                $this->dataQueries(),
+                fn(array $q): bool => preg_match('/^\s*(INSERT|UPDATE|DELETE)\b/i', $q['sql']) === 1,
+            ),
+        ));
+    }
+
+    /**
+     * The bug this pins: a caller-assigned key must not turn a new entity
+     * into an UPDATE.
+     */
+    public function testInsertWithAnAssignedKeyEmitsAnInsertNotAnUpdate(): void
+    {
+        $article = new Article();
+        $article->id    = 999999;
+        $article->title = 'pre-assigned key';
+
+        $this->assertTrue($article->insert(), 'insert() must report that it wrote');
+
+        $statements = $this->writeStatements();
+
+        $this->assertCount(1, $statements, 'one statement, not a probe plus a write');
+        $this->assertStringStartsWith(
+            'INSERT INTO',
+            $statements[0],
+            'a built entity with a full identity must be INSERTed when the caller says it is new',
+        );
+    }
+
+    /**
+     * The contrast case, asserted so the difference is documented rather
+     * than described: save() picks UPDATE for the same entity.
+     */
+    public function testSaveWithAnAssignedKeyEmitsAnUpdate(): void
+    {
+        $article = new Article();
+        $article->id    = 999999;
+        $article->title = 'pre-assigned key';
+
+        $article->save();
+
+        $statements = $this->writeStatements();
+
+        $this->assertCount(1, $statements);
+        $this->assertStringStartsWith(
+            'UPDATE',
+            $statements[0],
+            'save() infers a full identity as "already stored" — which is why insert() exists',
+        );
+    }
+
+    /**
+     * insert() asserts newness, so a tracked entity is a contradiction and
+     * must fail loudly instead of writing a duplicate-key crash or a
+     * silent no-op.
+     */
+    public function testInsertRejectsATrackedEntity(): void
+    {
+        $article = new Article();
+        $article->title = 'already adopted';
+        $this->em->persist($article);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('already tracked');
+
+        $article->insert();
+    }
+
+    /**
+     * update() on a heap-tracked entity writes only the changed columns.
+     */
+    public function testUpdateWritesOnlyTheChangedColumns(): void
+    {
+        $article = new Article();
+        $article->id         = 1;
+        $article->title      = 'unchanged';
+        $article->created_at = '2026-01-01 00:00:00';
+        $this->em->track($article);            // MANAGED with a full baseline
+
+        $article->title = 'changed';
+        $this->assertTrue($article->update(), 'a changed field must be written');
+
+        $statements = $this->writeStatements();
+
+        $this->assertCount(1, $statements);
+        $this->assertStringContainsString(
+            '"title" = ?',
+            $statements[0],
+            'the changed column is in the SET clause',
+        );
+        $this->assertStringNotContainsString(
+            '"created_at" = ?',
+            $statements[0],
+            'untouched columns must stay out of the SET clause, as save() does',
+        );
+    }
+
+    /**
+     * A no-op update must report false rather than emit an empty SET.
+     */
+    public function testUpdateWithNothingChangedWritesNothing(): void
+    {
+        $article = new Article();
+        $article->id    = 1;
+        $article->title = 'unchanged';
+        $this->em->track($article);
+
+        $this->assertFalse($article->update(), 'nothing changed, so nothing was written');
+        $this->assertSame([], $this->writeStatements());
+    }
+
+    /**
+     * An UPDATE needs a row to address: no key means no statement.
+     */
+    public function testUpdateRejectsAMissingKey(): void
+    {
+        $article = new Article();
+        $article->title = 'no key';
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('ID field');
+
+        $article->update();
+    }
+
+    /**
+     * A class with no key at all has no row to address either — distinct
+     * from a declared-but-unset key, and worth its own message because the
+     * fix is different (declare a key, not set one).
+     */
+    public function testUpdateRejectsAClassWithoutAnyKey(): void
+    {
+        $entity = new KeylessWriteModel();
+        $entity->title = 'no key declared';
+
+        $this->expectException(\LogicException::class);
+        // The facade's own message, not adopt()'s fallback: update() must
+        // name the operation that cannot proceed.
+        $this->expectExceptionMessage('Cannot update');
+
+        $entity->update();
+    }
+
+    /**
+     * An untracked entity with a full key is adopted with an EMPTY
+     * baseline, so update() writes every set non-key column — the same
+     * blind-UPDATE shape save() produces, stated explicitly.
+     */
+    public function testUpdateOnAnUntrackedEntityWritesEverySetColumn(): void
+    {
+        $article = new Article();
+        $article->id         = 1;
+        $article->title      = 'externally built';
+        $article->created_at = '2026-01-01 00:00:00';
+
+        $this->assertTrue($article->update());
+
+        $statements = $this->writeStatements();
+
+        $this->assertCount(1, $statements);
+        $this->assertStringContainsString('"title" = ?', $statements[0]);
+        $this->assertStringContainsString('"created_at" = ?', $statements[0]);
+
+        // The key identifies the row (WHERE), it never appears in SET.
+        $setClause = substr($statements[0], 0, (int) strpos($statements[0], ' WHERE '));
+        $this->assertStringNotContainsString(
+            '"id" = ?',
+            $setClause,
+            'the key identifies the row; it never appears in SET',
         );
     }
 }

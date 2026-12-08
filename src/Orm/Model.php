@@ -195,20 +195,97 @@ abstract class Model
     }
 
     /* -------------------------------------------------------------
-     *  SAVE / DELETE — facade over the EM write pipeline
+     *  SAVE / INSERT / UPDATE / DELETE — facade over the EM write pipeline
      * ------------------------------------------------------------- */
 
     /**
-     * Save the model through the {@see EntityManager} — the ONE
-     * write pipeline for facade and EM-direct use.
+     * Insert this model, regardless of whether its primary key is set.
      *
-     * Untracked entity: adopt() first. With all ID fields set the baseline
-     * is empty → the flush writes every set column (legacy blind-UPDATE
-     * parity for manually built models); without IDs it schedules INSERT
-     * and the EM backfills auto-generated PKs.
+     * Unlike {@see save()}, this method does not infer whether the model is
+     * new from its identity. Use it when inserting a new row with a
+     * caller-assigned key, such as an imported ID or deterministic UUID.
      *
-     * Returns true when a write happened (a no-op flush — nothing scheduled
-     * — means the model was already in sync).
+     * @throws \LogicException when the model is already tracked (it has an
+     *                         identity in this request; use {@see update()}
+     *                         or {@see save()} for a tracked model)
+     * @return bool True when the INSERT was executed
+     */
+    public function insert(): bool
+    {
+        $em = AppContext::instance()->entityManager();
+
+        if ($em->contains($this)) {
+            throw new \LogicException(
+                'Cannot insert ' . static::class . ': it is already tracked in this request. '
+                . 'insert() asserts the row is new; use update() or save() for a tracked entity.'
+            );
+        }
+
+        // persist() schedules INSERT for an untracked entity regardless of
+        // the key — that is the whole difference from save(), which adopts a
+        // complete identity as MANAGED (an UPDATE).
+        $em->persist($this);
+
+        return $em->flushEntity($this);
+    }
+
+    /**
+     * Update this model by identity.
+     *
+     * A tracked model writes only fields changed since its baseline snapshot.
+     * An untracked model with a complete identity is adopted with an empty
+     * baseline, so every set non-key field is written.
+     *
+     * Returns false when there are no changes to write.
+     *
+     * @throws \LogicException when no primary key is declared or any ID field
+     *                         is unset
+     * @return bool True when an UPDATE was executed
+     */
+    public function update(): bool
+    {
+        $em       = AppContext::instance()->entityManager();
+        $idFields = $this->idFields();
+
+        if ($idFields === []) {
+            throw new \LogicException(
+                'Cannot update ' . static::class . ': no primary key is defined. '
+                . 'Declare one with #[Column(pk: true)] or an idFields() override.'
+            );
+        }
+
+        foreach ($idFields as $field) {
+            if (!isset($this->$field)) {
+                throw new \LogicException(
+                    'Cannot update ' . static::class . ": ID field '$field' is not set. "
+                    . 'An UPDATE addresses a row by its key; use insert() for a new row.'
+                );
+            }
+        }
+
+        if (!$em->contains($this)) {
+            $em->adopt($this);
+        }
+
+        $em->persist($this);
+
+        return $em->flushEntity($this);
+    }
+
+    /**
+     * Save the model through the {@see EntityManager} write pipeline.
+     *
+     * For an untracked model, `save()` adopts it first. If all ID fields are
+     * set, the empty baseline causes every set column to be written. If no
+     * IDs are set, it schedules an INSERT and the EntityManager fills
+     * auto-generated primary keys.
+     *
+     * Identity-based inference does not check whether a row exists. For a
+     * manually created model with an assigned key, use {@see insert()} or
+     * {@see update()} to choose the operation explicitly.
+     *
+     * @return bool True when a write was performed; false when no changes
+     *              were pending
      */
     public function save(): bool
     {

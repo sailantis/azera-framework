@@ -5,40 +5,26 @@ namespace Azera\Orm;
 use Azera\AppContext;
 
 /**
- * Base class for MongoDB-backed objects (pairs with #[Entity(store: 'mongo')]).
+ * Base class for MongoDB-backed entities using #[Entity(store: 'mongo')].
  *
- * FACADE over the {@see EntityManager}: the whole static surface —
- * {@see find()}, {@see findOrFail()}, {@see findOne()}, {@see findAll()},
- * {@see create()}, {@see upsert()}, {@see firstOrCreate()},
- * {@see updateOrCreate()} — is shared with {@see Model} via
- * {@see Concerns\EntityFacade} and goes through the Store seam, so it behaves
- * identically on documents and on SQL models. Writes delegate to the EM's
- * pipeline (persist + flush): documents and SQL models run the SAME
- * diff -> order -> transaction path and land in the SAME request-scoped heap.
- * The #[Entity] attribute's `store` selects the registered store type
- * (EntityManager::setStore()).
+ * The static facade methods are shared with {@see Model} through
+ * {@see Concerns\EntityFacade} and use the registered store selected by the
+ * #[Entity] attribute. Writes use the {@see EntityManager} persist-and-flush
+ * pipeline and its request-scoped identity map.
  *
- * Deliberately NOT a {@see Model} subclass: metadata PK resolution keys off
- * `isSubclassOf(Model::class)` to apply the SQL `['id']` chain, so extending
- * it would break the document `_id` convention. For the same reason the
- * builder-based readers (`query()`, `with()`, `fresh()`, `exists()`,
- * `count()`) are NOT available here — they compile SQL and would query the
- * wrong database; use the EntityManager for anything the facade cannot
- * express.
- *
- * The EM's heap-node diff is authoritative — hydrated documents are
- * heap-tracked, so persist() schedules an UPDATE only when fields actually
- * changed.
+ * Hydrated documents are tracked with a baseline snapshot, which the
+ * EntityManager uses to detect changes. `save()` infers the write operation
+ * from tracking and identity; use `insert()` or `update()` to choose explicitly.
  */
 abstract class Document
 {
     use Concerns\EntityFacade;
 
     /**
-     * Which store type handles this document (the registry key
-     * EntityManager::setStore() maps to an instance). Mirrors the
-     * #[Entity(store: ...)] attribute; the attribute is the authority
-     * (it compiles into metadata).
+     * Return the configured store type, defaulting to `sql` when unset.
+     *
+     * The value comes from the #[Entity(store: ...)] metadata and is used as
+     * the key for the store registered with EntityManager::setStore().
      */
     public function store(): string
     {
@@ -46,10 +32,75 @@ abstract class Document
     }
 
     /**
-     * Save via the EM: INSERT when untracked, diff-UPDATE when managed.
-     * The EM's heap-node diff is authoritative (hydrated documents are
-     * heap-tracked with a baseline snapshot), so we schedule FIRST,
-     * check whether anything was actually queued, and only then flush.
+     * Insert this document, whether or not its key is set.
+     *
+     * Use this to explicitly insert a new document with a caller-assigned key.
+     *
+     * @throws \LogicException when the document is already tracked
+     * @return bool True when the INSERT was executed
+     */
+    public function insert(): bool
+    {
+        $em = AppContext::instance()->entityManager();
+
+        if ($em->contains($this)) {
+            throw new \LogicException(
+                'Cannot insert ' . static::class . ': it is already tracked in this request. '
+                . 'insert() asserts the row is new; use update() or save() for a tracked document.'
+            );
+        }
+
+        $em->persist($this);
+
+        return $em->flushEntity($this);
+    }
+
+    /**
+     * Update this document by its key fields.
+     *
+     * A tracked document writes fields changed since its baseline snapshot.
+     * An untracked document with a complete key is adopted with an empty
+     * baseline, so every set non-key field is written.
+     *
+     * @throws \LogicException when no key is declared or any key field is unset
+     * @return bool True when an UPDATE was executed
+     */
+    public function update(): bool
+    {
+        $em       = AppContext::instance()->entityManager();
+        $keyFields = Metadata::for(static::class)['pkFields'];
+
+        if ($keyFields === []) {
+            throw new \LogicException(
+                'Cannot update ' . static::class . ': no primary key is defined. '
+                . 'Declare one with #[Column(pk: true)] or an idFields() override.'
+            );
+        }
+
+        foreach ($keyFields as $field) {
+            if (!isset($this->{$field})) {
+                throw new \LogicException(
+                    'Cannot update ' . static::class . ": key field '$field' is not set. "
+                    . 'An UPDATE addresses a row by its key; use insert() for a new row.'
+                );
+            }
+        }
+
+        if (!$em->contains($this)) {
+            $em->adopt($this);
+        }
+
+        $em->persist($this);
+
+        return $em->flushEntity($this);
+    }
+
+    /**
+     * Save the document through the EntityManager write pipeline.
+     *
+     * The EntityManager determines whether to insert or update based on
+     * tracking and identity, and uses the baseline snapshot to write only
+     * changed fields for a tracked document.
      */
     public function save(): bool
     {
@@ -61,14 +112,13 @@ abstract class Document
     }
 
     /**
-     * Delete this document through the {@see EntityManager} (remove + flush —
-     * one delete by the full key).
+     * Delete this document through the {@see EntityManager}.
      *
-     * The key check below is kept for its facade-specific message; the
-     * EntityManager enforces the same invariant (and adopts untracked
-     * instances), so this only needs to fail early with a clearer error.
+     * The key check provides a specific error message before the
+     * EntityManager processes the deletion.
      *
-     * @throws \RuntimeException when any PK field is unset
+     * @throws \RuntimeException when no primary key is declared or a key field
+     *                           is unset
      */
     public function delete(): bool
     {
@@ -98,12 +148,14 @@ abstract class Document
     }
 
     /* -------------------------------------------------------------
-     *  DIRTY STATE
+     *  CHANGE TRACKING
      * ------------------------------------------------------------- */
 
     /**
-     * Whether any field differs from the heap baseline (untracked entity:
-     * true when any metadata column has a set value).
+     * Whether any field differs from the baseline snapshot.
+     *
+     * For an untracked document, returns true when any metadata field has a
+     * value.
      */
     public function hasChanged(): bool
     {
@@ -111,8 +163,9 @@ abstract class Document
     }
 
     /**
-     * Field-name-keyed map of values that differ from the heap baseline
-     * (untracked entity: all set values).
+     * Return field values that differ from the baseline snapshot.
+     *
+     * For an untracked document, returns all set values.
      *
      * @return array<string, mixed>
      */
@@ -122,8 +175,9 @@ abstract class Document
     }
 
     /**
-     * Revert all properties to the values recorded in the heap node
-     * snapshot (the loadState() replacement). No-op for untracked entities.
+     * Restore properties from the baseline snapshot.
+     *
+     * This has no effect on an untracked document.
      */
     public function loadState(): static
     {
@@ -131,10 +185,10 @@ abstract class Document
         return $this;
     }
     /**
-     * Re-read this document's row from storage and refresh the instance
-     * IN PLACE (current values + synced snapshot). Returns $this, or NULL
-     * when the row is gone in storage (detached). Throws for untracked
-     * documents and documents with scheduled unflushed writes.
+     * Reload this document from storage and update the instance in place.
+     *
+     * Returns this instance, or null if the document no longer exists.
+     * Throws for untracked documents and documents with pending writes.
      */
     public function refresh(): ?static
     {

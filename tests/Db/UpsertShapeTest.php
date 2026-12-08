@@ -546,6 +546,83 @@ class UpsertShapeTest extends TestCase
         $this->assertStringContainsString('"room"=EXCLUDED."room"', $set);
         $this->assertStringContainsString('"period"=EXCLUDED."period"', $set);
     }
+
+    /**
+     * exists() emits `SELECT 1 ... LIMIT 1`, not `SELECT EXISTS(<select>)`.
+     *
+     * Both answer the same question, but the wrapper makes the engine build the
+     * inner SELECT's result shape before testing it, and it forces a `SELECT *`
+     * when the caller named no columns. A plain projection of the constant 1 with
+     * LIMIT 1 lets the engine stop at the first matching row. Measured on SQLite
+     * at 4.84 us wrapped against 3.97 us plain.
+     *
+     * Pinned as a SHAPE test because the failure mode is a query that still
+     * returns the right boolean a little more slowly -- nothing errors, so only
+     * an assertion on the SQL catches a regression.
+     */
+    public function testExistsCompilesToAPlainSelectWithLimitOne(): void
+    {
+        $db = new TestSqliteDatabase();
+
+        $sql = (string) Query::raw($db)
+            ->returnSql()
+            ->table('items')
+            ->where('id', 7)
+            ->exists();
+
+        $this->assertStringStartsWith('SELECT 1 FROM ', $sql);
+        $this->assertStringEndsWith(' LIMIT 1', $sql);
+
+        // The wrapper must be gone: it is the thing that materialised the inner
+        // result shape, and its presence is what this test exists to prevent.
+        $this->assertStringNotContainsString('EXISTS(', $sql);
+        $this->assertStringNotContainsString('__mrln_exists__', $sql);
+
+        // The predicate has to survive: LIMIT 1 alone would answer "does the
+        // table have any row", which is a different question.
+        $this->assertStringContainsString('WHERE', $sql);
+        $this->assertStringContainsString('"id"', $sql);
+    }
+
+    /**
+     * A grouped probe keeps its GROUP BY.
+     *
+     * `exists()` on a grouped query asks whether any GROUP exists. Dropping the
+     * grouping to make the statement "simpler" would turn it into "any row
+     * exists", which answers a different question on the same data.
+     */
+    public function testExistsOnAGroupedQueryKeepsTheGrouping(): void
+    {
+        $db = new TestSqliteDatabase();
+
+        $sql = (string) Query::raw($db)
+            ->returnSql()
+            ->table('items')
+            ->groupBy(['grp'])
+            ->exists();
+
+        $this->assertStringContainsString('GROUP BY ', $sql);
+        $this->assertStringEndsWith(' LIMIT 1', $sql);
+        $this->assertStringNotContainsString('EXISTS(', $sql);
+    }
+
+    /**
+     * The probe quotes per driver, so it is not a SQLite-only shape.
+     *
+     * `LIMIT 1` is valid on SQLite/MySQL/PostgreSQL alike, but identifier quoting
+     * is not: MySQL needs backticks. Asserting the two dialects here keeps a
+     * future edit from hardcoding one quote style into the probe.
+     */
+    public function testExistsQuotesIdentifiersPerDriver(): void
+    {
+        $sqlite = (string) Query::raw(new TestSqliteDatabase())
+            ->returnSql()->table('items')->where('id', 7)->exists();
+        $this->assertStringContainsString('"items"', $sqlite);
+
+        $mysql = (string) Query::raw(new TestMysqlDatabase())
+            ->returnSql()->table('items')->where('id', 7)->exists();
+        $this->assertStringContainsString('`items`', $mysql);
+    }
 }
 
 class DummyUpsertModel extends \Azera\Orm\Model

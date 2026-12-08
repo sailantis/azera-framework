@@ -62,6 +62,24 @@ The cookie's pending state follows how it was created and subsequent changes. Us
 Choose `Cookie::create()`, `Cookie::fromRequest()`, or the constructor to establish the
 cookie's intent; use `isPending()` to inspect its state.
 
+## Choose `insert()` or `update()` for assigned keys
+
+`save()` infers whether to insert or update from the model's identity. It cannot
+distinguish a newly built model from one loaded from storage when both have the
+same caller-assigned primary key. In that case, `save()` issues an `UPDATE`, which
+may affect zero rows without an error. Choose the operation explicitly:
+
+| Before | After |
+| --- | --- |
+| `$m = new Order(); $m->id = 7; $m->save();` (silently an UPDATE) | `$m->insert()` |
+| `$em->persist($m); $em->flushEntity($m);` | `$m->insert()` |
+| `$em->adopt($m); $em->persist($m); $em->flushEntity($m);` | `$m->update()` |
+
+`insert()` and `update()` use the same `persist()` / `adopt()` pipeline as `save()`;
+they make the intended operation explicit while preserving identity, diffing,
+ordering, and transaction handling. For models loaded through the EntityManager,
+`save()` continues to update tracked changes.
+
 ## `Cookies::applyTo()` is deprecated
 
 The response owns its cookie jar. Use `$response->cookies()` or

@@ -9,36 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Route context groups: per-route boot wiring.** A named piece of container wiring
-  can be declared once and enabled only for routes that require it.
+- **Route context groups.** Define container wiring once and activate it only for
+  routes that require it.
 
   ```php
-  // Define the group activator once.
+  // Register the group activator.
   $dispatcher->defineContextGroup('aop', function (AppContext $ctx): void {
       $ctx->setAopCacheDir($dir);
       $ctx->registerInterceptors([...]);
   });
 
-  // Require the group on selected routes.
+  // Apply the group to selected routes.
   $router->context('aop', function ($r) {
       $r->get('/features/aop-tx', '::aopAction');
   });
   ```
 
-  `Router::context()` records group names per route in `contexts`, so requirements
-  persist in the route cache. `Dispatcher::defineContextGroup()` registers activators;
-  `activateContexts()` runs each required activator at most once per request, after
-  `match()` and before service resolution. `activateAllContexts()` activates all
-  declared groups when there is no matched route, such as in the console.
+  `Router::context()` stores group names per route in the cache.
+  `Dispatcher::defineContextGroup()` registers activators, and `activateContexts()`
+  runs each required activator once per request after `match()` and before service
+  resolution. `activateAllContexts()` activates every declared group when no route
+  is matched, such as in the console.
 
-  Undeclared group names are skipped, allowing cached route tables to remain usable
-  after application wiring changes. On the Azera benchmark app under php-fpm,
-  `GET /echo` boot time measured 70-79 µs → 55.8 µs; routes without AOP or logging no
-  longer initialize those services or probe the proxy cache directory.
+  Undeclared groups are skipped so cached routes remain usable after wiring changes.
+  On the Azera benchmark app under php-fpm, `GET /echo` boot time measured
+  70-79 µs → 55.8 µs; routes without AOP or logging avoid initializing those services
+  and probing the proxy cache directory.
 
 - **`--context` selects context groups for console tasks.** The console activates
-  groups before constructing the task, so its constructor, `$middlewares`, and
-  `$interceptors` can resolve their services:
+  groups before constructing a task, making their services available to its
+  constructor, `$middlewares`, and `$interceptors`:
 
   ```
   azera migrate:run                    # all declared groups (default)
@@ -46,18 +46,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   azera migrate:run --context=aop,db2  # both
   ```
 
-  Omitting the option activates all groups. Unknown names produce an error and a
-  non-zero exit status; unlike cached route data, command-line values are explicit
-  input and typos should not silently skip activation.
+  The default activates all groups. Unknown names produce an error and a non-zero
+  exit status; route-cache entries with undeclared groups are skipped.
 
 - **`Azera\Aop\Advised` is now an interface, replacing the `#[Advised]` class
   attribute.** See Changed.
 
+- **`Model::insert()` and `Model::update()` provide explicit write intent.**
+  For an untracked model, `save()` selects UPDATE when all ID fields are set; it
+  does not check whether the row exists. Use `insert()` for a new model with an
+  assigned key, and `update()` to update a row by its key.
+
+  ```php
+  $user        = new User();
+  $user->id    = 7;                    // assigned by the caller
+  $user->email = 'new@example.com';
+  $user->insert();                     // INSERT INTO users ("id","email") VALUES (?,?)
+
+  $loaded        = User::find(7);
+  $loaded->email = 'changed@example.com';
+  $loaded->update();                   // UPDATE users SET email = ? WHERE id = ?
+  ```
+
+  `insert()` throws if the entity is already tracked. `update()` requires a
+  declared, set key and returns `false` when no changes are pending.
+  `Document` provides the same methods. Both use the existing `persist()` /
+  `adopt()` pipeline.
+
 ### Changed
 
-- **AOP marks classes with an interface instead of a class attribute.** `Advised`
-  is now a marker interface instead of a `#[\Attribute]`. The advice attributes
-  (`#[Transactional]`, `#[Cache]`, `#[Log]`, `#[Retry]`) are unchanged.
+- **AOP uses an interface to mark advised classes.** `Advised` replaces the
+  `#[\Attribute]` class marker. The advice attributes (`#[Transactional]`,
+  `#[Cache]`, `#[Log]`, `#[Retry]`) are unchanged.
 
   ```php
   #[Advised]                              // before
@@ -67,48 +87,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   { ... }
   ```
 
-  PHP class attributes are not inherited, so the previous implementation walked the
-  parent chain. The interface is inherited and can be checked with
-  `is_a($class, Advised::class, true)`. Classes still using `#[Advised]` compile but
-  are not proxied; see `UPGRADING.md`.
+  PHP class attributes are not inherited, so the former check walked the parent
+  chain. The `Advised` interface is inherited and detected with
+  `is_a($class, Advised::class, true)`. Classes that still use `#[Advised]` compile
+  but are not proxied; see `UPGRADING.md`.
 - **`AppContext::build()` checks the advice interface directly.**
-  `isAdvisedClass()` and `hasAdvisedMethods()` use `instanceof` / `is_a()`;
+  `isAdvisedClass()` and `hasAdvisedMethods()` use `instanceof` / `is_a()`.
   `hasAdvisedMethods()` memoises its result to avoid repeating the method scan.
-- **`Dispatcher` skips middleware setup when a route has no middleware.** For routes
-  without global or group middleware, dispatch proceeds from controller resolution
-  directly to the response unless controller or action middleware is found after
-  construction. Those cases still use the full pipeline. Interleaved php-fpm
-  measurements over four rounds showed dispatch p50 decreasing from 35.0 µs to
-  32.8 µs (floor: 21.4 µs to 19.3 µs).
-- **The router skips per-request route-table checks when OPcache freezes the table.**
-  With the table compiled and `opcache.validate_timestamps` disabled,
-  `Router::readIfFresh()` skips its `stat` checks; other configurations retain the
-  full validation path. `opcache_invalidate()` restores checks on the next request.
-  On the Azera benchmark app, router boot measured 6.8 µs → 1.7 µs. The
-  `GET /echo` boot probe was too noisy to resolve an endpoint-level change.
-- **`Router` reuses built-in validators across instances.** The five validators are
-  created once per process, while each router keeps its own array so custom types
-  registered with `type()` remain instance-specific. This removes an estimated
-  823 ns per request when the router is created for each request.
-- **`AppContext` shares factories that do not use context state.** Twenty of the 27
-  built-in service factories are now created once per process; the seven context-bound
+- **`Dispatcher` skips middleware setup for routes without middleware.** Routes
+  without global or group middleware bypass pipeline setup unless controller or
+  action middleware is found after controller construction. Those routes use the
+  full pipeline. Interleaved php-fpm measurements over four rounds showed dispatch
+  p50 decreasing from 35.0 µs to 32.8 µs (floor: 21.4 µs to 19.3 µs).
+- **The router skips route-table checks when OPcache serves a frozen table.**
+  `Router::readIfFresh()` skips `stat` checks when the table is compiled and
+  `opcache.validate_timestamps` is disabled. Other configurations retain full
+  validation; `opcache_invalidate()` restores checks on the next request. On the
+  Azera benchmark app, router boot measured 6.8 µs → 1.7 µs. The `GET /echo` probe
+  did not resolve an endpoint-level change.
+- **`Router` shares built-in validators across instances.** The five validators are
+  created once per process, while custom types registered with `type()` remain
+  instance-specific. For per-request routers, this saves an estimated 823 ns.
+- **`AppContext` shares factories that do not use context state.** Twenty of 27
+  built-in service factories are created once per process; seven context-bound
   factories remain per-instance. Container construction measured 2.31 µs → 1.13 µs
-  on the benchmark VM under php-fpm. This measures the constructor, not endpoint
-  latency.
-- **`Router::restoreState()` skips key checks for route tables written by
-  `exportState()`.** Other table shapes retain the checked path. The skipped checks
-  account for 187 ns of a 1.2 µs restore.
+  on the benchmark VM under php-fpm. This is a constructor measurement, not an
+  endpoint-latency measurement.
+- **`Router::restoreState()` skips key checks for tables written by `exportState()`.**
+  Other table shapes retain validation. The skipped checks account for 187 ns of a
+  1.2 µs restore.
 
 ### Fixed
 
-- **A subclass of an advised service lost its advice silently.** `ProxyFactory`
-  collected only the methods declared by the exact target class, so an inherited
-  `#[Transactional]` / `#[Cache]` / `#[Log]` / `#[Retry]` method was skipped. A
-  subclass with no advice of its own produced no proxy at all: `AppContext::build()`
-  fell back to the raw object without any error. Inherited methods are now
-  collected, which is what `Advised` being inherited already promised. An override
-  that drops the attribute is still left unadvised, because `getMethods()` reports
-  each method once under its most-derived declaration.
+- **Proxy generation includes inherited advised methods.** `ProxyFactory` collects
+  inherited methods carrying `#[Transactional]`, `#[Cache]`, `#[Log]`, or `#[Retry]`,
+  so subclasses are proxied even when they declare no advice of their own. An
+  override without an advice attribute remains unadvised because `getMethods()`
+  reports each method under its most-derived declaration.
 
 ## [0.8.0-rc.1] - 2026-12-07
 

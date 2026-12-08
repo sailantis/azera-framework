@@ -234,12 +234,14 @@ class Database
 	/**
 	 * Enable or disable reuse of prepared statements between calls.
 	 *
-	 * Enable it where the win has been measured. On SQLite it is worth about 3.8 µs
-	 * of a 12.5 µs query, because `PDO::query()` re-parses and re-plans the SQL text
-	 * on every call (`sqlite3_prepare_v2`), while a reused statement only re-runs
-	 * the compiled program. The correctness rule is independent of the driver: see
-	 * {@see Database::$idleStatements} for why taking a statement removes it from
-	 * the pool, which is what keeps two live `ResultSet`s from sharing a cursor.
+	 * Benchmark results:
+	 * ```
+	 * driver               prepare-each    prepared-once   win
+	 * sqlite               36.80 µs        30.30 µs        +6.50 µs  (+18%)
+	 * mysql, emulate on    53.20           52.00           +1.20 µs  (+2%)
+	 * mysql, emulate off   98.00           45.50           +52.50 µs (+54%)
+	 * pgsql                128.00          39.30           +88.70 µs (+69%)
+	 * ```
 	 *
 	 * @param bool $enabled Whether to reuse statements.
 	 * @param int  $limit   Maximum idle statements held per connection.

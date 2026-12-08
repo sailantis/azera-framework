@@ -778,9 +778,53 @@ $user->email = 'new@example.com';
 $user->save(); // UPDATE users SET email = ? WHERE id = 123
 ```
 
-### `insert()` / `update()` — removed
+> **`save()` uses identity, not an existence check.** It does not query
+> storage before choosing the operation. For a new model with a
+> caller-assigned key, `save()` selects `UPDATE`; if no row matches, the
+> update affects zero rows. Choose `insert()` or `update()` to specify the
+> operation.
 
-Removed in favor of one write pipeline: `save()` (diff INSERT or UPDATE) and `upsert()` (atomic INSERT ... ON CONFLICT DO UPDATE), both through the EntityManager.
+### `insert()` — INSERT regardless of the key
+
+Use `insert()` when the row is new, including when its key was assigned by
+the caller.
+
+```php
+$user        = new User();
+$user->id    = 7;              // assigned by the caller, or imported
+$user->email = 'new@example.com';
+$user->insert();               // INSERT INTO users ("id", "email") VALUES (?, ?)
+```
+
+Throws if the model is already tracked by the EntityManager. Use `update()`
+or `save()` for a tracked model.
+
+### `update()` — UPDATE by identity, changed columns only
+
+A tracked model is compared with its baseline, so only changed fields are
+written. An untracked model with a complete key is adopted with an empty
+baseline, so every set non-key column is written.
+
+```php
+$user        = Item::find(123);
+$user->email = 'changed@example.com';
+$user->update();               // UPDATE users SET email = ? WHERE id = ?
+
+$detached        = new User();
+$detached->id    = 123;
+$detached->email = 'externally built';
+$detached->update();           // UPDATE users SET email = ? WHERE id = ?
+```
+
+Returns `false` when there are no changes. Throws if the key is unset or the
+model declares no key.
+
+### `upsert()` — atomic INSERT ... ON CONFLICT DO UPDATE
+
+The database resolves insert versus update in a single statement, without a
+prior `SELECT`. Use `upsert()` when the key is known and the operation must
+be atomic; use `insert()` or `update()` when the intended operation is
+known. See the examples above for conflict targets and update columns.
 
 ### `delete()`
 
@@ -951,6 +995,8 @@ Flush semantics for these writes (single-connection atomicity and the
 | Load by conditions       | `Session::findOne([...])`       | `$em->findBy(Session::class, [...])[0]`             |
 | Load all by conditions   | `Session::findAll([...])`       | `$em->findBy(Session::class, [...])`                |
 | Insert / update          | `$session->save()`              | `$em->persist($s)->flush()`                         |
+| Insert, key assigned     | `$session->insert()`            | `$em->persist($s)->flush()` (untracked = INSERT)    |
+| Update by key            | `$session->update()`            | `$em->adopt($s); $em->persist($s)->flush()`         |
 | Upsert                   | `Session::upsert([...])`        | `$em->upsert($s)->flush()`                          |
 | Delete                   | `$session->delete()`            | `$em->remove($s)->flush()`                          |
 | Dirty check / revert     | `hasChanged()` / `loadState()`  | `$em->isDirty($s)` / `$em->revert($s)`              |
