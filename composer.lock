@@ -4,7 +4,7 @@
     "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
     "This file is @generated automatically"
   ],
-  "content-hash": "d446667ccb274b1684c79423088c5b88",
+  "content-hash": "c2f1910f48517281847494cd36cda1a7",
   "packages": [
     {
       "name": "psr/event-dispatcher",

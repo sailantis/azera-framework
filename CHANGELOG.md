@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0-rc.2] - 2026-12-08
+
+Second release candidate for 0.8.0; it supersedes 0.8.0-rc.1 and includes
+everything in it. Test suite: 1375 tests, 3162 assertions, 3 skipped.
+
+**`Azera\Aop\Advised` is an interface now, not a class attribute.** Classes still
+marked `#[Advised]` compile but are no longer proxied, so their advised methods run
+unintercepted. See [docs/UPGRADING.md](docs/UPGRADING.md).
+
+This candidate adds route context groups, explicit ORM write intent, a cheaper
+`exists()` compilation, and a statement pool that the ORM's read paths actually
+return to. The statement pool remains **experimental and off by default**.
+
 ### Added
 
 - **Route context groups.** Define container wiring once and activate it only for
@@ -116,6 +129,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Router::restoreState()` skips key checks for tables written by `exportState()`.**
   Other table shapes retain validation. The skipped checks account for 187 ns of a
   1.2 µs restore.
+- **`exists()` compiles to `SELECT 1 … LIMIT 1` instead of an `EXISTS()` wrapper.**
+  `Query::compileExists()` builds only the clauses that decide whether a row matches
+  — joins, `WHERE`, `GROUP BY` — and drops `ORDER BY`, `LIMIT`/`OFFSET`, and locking
+  clauses, which cannot change the answer. Ordering a query that only asks "is there
+  one?" was pure cost. The result is read by fetching the single row, so no driver's
+  `EXISTS()` return-type differences are involved. Compilation measured 2.18 µs →
+  1.31 µs.
+- **The statement pool is reachable from the ORM read path.** `selectRow()` and
+  `selectAll()` now return their exhausted statement to the pool through a shared
+  helper, with release strictly after the cursor is drained and closed. Previously
+  only `ResultSet::__destruct()` could release a statement, so the pool stayed empty
+  on every endpoint that read through the ORM, and `useStatementCache()` measured
+  zero end-to-end. `Database::query()` also releases statements that produce no
+  result columns immediately. See **the experimental note** below.
+- **`Database::useStatementCache()` is documented as experimental**, with the
+  statement-level and endpoint-level measurements beside it. It stays off by default:
+  the isolated per-statement win is real and driver-dependent (SQLite +18%, MySQL with
+  real prepares +54%, PostgreSQL +69%), but on the benchmark endpoints the effect is
+  ±19 µs, which flips sign between runs. Measure against the target workload before
+  enabling it. `tests/Db/StatementPoolReachTest.php` pins the drain → close → release
+  contract, including that a failed drain is never pooled.
+- **`Database::query()` returns `true` for statements with no result columns** rather
+  than the spent `PDOStatement`, so a caller cannot keep a cursor that was already
+  released. `rowCount()` is unaffected: the executing statement is recorded before the
+  release.
 
 ### Fixed
 
@@ -695,7 +733,8 @@ with the packaging and tooling a published library is expected to carry.
 characters`. The pipeline now reflects a named class, and over-long keys are
   folded into a fixed-length digest instead of overflowing.
 
-[Unreleased]: https://github.com/sailantis/azera-framework/compare/v0.8.0-rc.1...HEAD
+[Unreleased]: https://github.com/sailantis/azera-framework/compare/v0.8.0-rc.2...HEAD
+[0.8.0-rc.2]: https://github.com/sailantis/azera-framework/releases/tag/v0.8.0-rc.2
 [0.8.0-rc.1]: https://github.com/sailantis/azera-framework/releases/tag/v0.8.0-rc.1
 [0.7.0]: https://github.com/sailantis/azera-framework/releases/tag/v0.7.0
 [0.6.0]: https://github.com/sailantis/azera-framework/releases/tag/v0.6.0
