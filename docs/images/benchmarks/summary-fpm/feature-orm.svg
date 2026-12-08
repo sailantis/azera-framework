@@ -3,7 +3,7 @@
 <text x="218" y="32" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="17" font-weight="700" fill="#1e293b" text-anchor="start">ORM / Active Record</text>
 <text x="218" y="54" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" font-style="italic">linear scale · lower is better · x = median ÷ the fastest on that endpoint</text>
 <text x="218" y="74" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#64748b" text-anchor="start" font-style="italic">bar = median · dot = median · whisker = fastest observation → p95 (ms)</text>
-<text x="218" y="94" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="400" fill="#64748b" text-anchor="start" font-style="italic">Azera v0.7.0 · Laravel 12.69.2 · Symfony 7.4.18 · Spiral 3.17.2 · CodeIgniter 4.7.4 · CakePHP 5.4.0 · Phalcon 6.0.0RC4</text>
+<text x="218" y="94" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="400" fill="#64748b" text-anchor="start" font-style="italic">Azera v0.8.0-rc.2 · Laravel 12.69.2 · Symfony 7.4.18 · Spiral 3.17.2 · CodeIgniter 4.7.4 · CakePHP 5.4.0 · Phalcon 6.0.0RC4</text>
 <text x="206" y="122" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="11" font-weight="600" fill="#64748b" text-anchor="end">median</text>
 <line x1="218" y1="128" x2="218" y2="936" stroke="#f1f5f9" stroke-width="1"/>
 <text x="218" y="958" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12" font-weight="500" fill="#64748b" text-anchor="middle">0 ms</text>
@@ -19,227 +19,227 @@
 <text x="864" y="958" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12" font-weight="500" fill="#64748b" text-anchor="middle">12.5 ms</text>
 <line x1="218" y1="128" x2="218" y2="936" stroke="#cbd5e1" stroke-width="1"/>
 <text x="218" y="142" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="start">GET /items</text>
-<rect x="218" y="154" width="60.48" height="14" fill="#3459e6" fill-opacity="0.12"/>
-<line x1="272.15" y1="161" x2="288.32" y2="161" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="272.15" y1="154" x2="272.15" y2="168" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="288.32" y1="154" x2="288.32" y2="168" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="278.48" cy="161" r="5.6" fill="#3459e6" stroke="#ffffff" stroke-width="2"/>
+<rect x="218" y="154" width="56.59" height="14" fill="#3459e6" fill-opacity="0.12"/>
+<line x1="268.62" y1="161" x2="285.33" y2="161" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="268.62" y1="154" x2="268.62" y2="168" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="285.33" y1="154" x2="285.33" y2="168" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="274.59" cy="161" r="5.6" fill="#3459e6" stroke="#ffffff" stroke-width="2"/>
 <text x="112" y="165.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#3459e6" text-anchor="end">Azera</text>
-<text x="206" y="165.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">1.17 ms</text>
-<rect x="218" y="180" width="103.29" height="14" fill="#8b5a2b" fill-opacity="0.12"/>
-<line x1="313.8" y1="187" x2="335.08" y2="187" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="313.8" y1="180" x2="313.8" y2="194" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="335.08" y1="180" x2="335.08" y2="194" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="321.29" cy="187" r="5.6" fill="#8b5a2b" stroke="#ffffff" stroke-width="2"/>
-<text x="344.08" y="191.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 1.7</text>
+<text x="206" y="165.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">1.09 ms</text>
+<rect x="218" y="180" width="113.4" height="14" fill="#8b5a2b" fill-opacity="0.12"/>
+<line x1="322.74" y1="187" x2="351.3" y2="187" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="322.74" y1="180" x2="322.74" y2="194" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="351.3" y1="180" x2="351.3" y2="194" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="331.4" cy="187" r="5.6" fill="#8b5a2b" stroke="#ffffff" stroke-width="2"/>
+<text x="360.3" y="191.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.0</text>
 <text x="112" y="191.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#8b5a2b" text-anchor="end">Phalcon</text>
-<text x="206" y="191.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.00 ms</text>
-<rect x="218" y="206" width="133.49" height="14" fill="#e8590c" fill-opacity="0.12"/>
-<line x1="343.06" y1="213" x2="368.77" y2="213" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="343.06" y1="206" x2="343.06" y2="220" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="368.77" y1="206" x2="368.77" y2="220" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="351.49" cy="213" r="5.6" fill="#e8590c" stroke="#ffffff" stroke-width="2"/>
-<text x="377.77" y="217.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.2</text>
+<text x="206" y="191.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.19 ms</text>
+<rect x="218" y="206" width="134.61" height="14" fill="#e8590c" fill-opacity="0.12"/>
+<line x1="344.07" y1="213" x2="371.76" y2="213" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="344.07" y1="206" x2="344.07" y2="220" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="371.76" y1="206" x2="371.76" y2="220" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="352.61" cy="213" r="5.6" fill="#e8590c" stroke="#ffffff" stroke-width="2"/>
+<text x="380.76" y="217.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.4</text>
 <text x="112" y="217.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#e8590c" text-anchor="end">CodeIgniter</text>
-<text x="206" y="217.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.58 ms</text>
-<rect x="218" y="232" width="147.33" height="14" fill="#d6409f" fill-opacity="0.12"/>
-<line x1="355.22" y1="239" x2="381.99" y2="239" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="355.22" y1="232" x2="355.22" y2="246" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="381.99" y1="232" x2="381.99" y2="246" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="365.33" cy="239" r="5.6" fill="#d6409f" stroke="#ffffff" stroke-width="2"/>
-<text x="390.99" y="243.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.4</text>
+<text x="206" y="217.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.60 ms</text>
+<rect x="218" y="232" width="150.23" height="14" fill="#d6409f" fill-opacity="0.12"/>
+<line x1="357.79" y1="239" x2="392.76" y2="239" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="357.79" y1="232" x2="357.79" y2="246" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="392.76" y1="232" x2="392.76" y2="246" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="368.23" cy="239" r="5.6" fill="#d6409f" stroke="#ffffff" stroke-width="2"/>
+<text x="401.76" y="243.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.7</text>
 <text x="112" y="243.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#d6409f" text-anchor="end">CakePHP</text>
-<text x="206" y="243.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.85 ms</text>
-<rect x="218" y="258" width="172.57" height="14" fill="#7048e8" fill-opacity="0.12"/>
-<line x1="378" y1="265" x2="413.34" y2="265" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="378" y1="258" x2="378" y2="272" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="413.34" y1="258" x2="413.34" y2="272" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="390.57" cy="265" r="5.6" fill="#7048e8" stroke="#ffffff" stroke-width="2"/>
-<text x="422.34" y="269.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.9</text>
+<text x="206" y="243.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.91 ms</text>
+<rect x="218" y="258" width="174.17" height="14" fill="#7048e8" fill-opacity="0.12"/>
+<line x1="378.97" y1="265" x2="419.82" y2="265" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="378.97" y1="258" x2="378.97" y2="272" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="419.82" y1="258" x2="419.82" y2="272" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="392.17" cy="265" r="5.6" fill="#7048e8" stroke="#ffffff" stroke-width="2"/>
+<text x="428.82" y="269.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 3.1</text>
 <text x="112" y="269.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#7048e8" text-anchor="end">Symfony</text>
-<text x="206" y="269.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">3.34 ms</text>
-<rect x="218" y="284" width="271.74" height="14" fill="#e5484d" fill-opacity="0.12"/>
-<line x1="470.58" y1="291" x2="521.58" y2="291" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="470.58" y1="284" x2="470.58" y2="298" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="521.58" y1="284" x2="521.58" y2="298" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="489.74" cy="291" r="5.6" fill="#e5484d" stroke="#ffffff" stroke-width="2"/>
-<text x="530.58" y="295.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 4.5</text>
+<text x="206" y="269.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">3.37 ms</text>
+<rect x="218" y="284" width="253.67" height="14" fill="#e5484d" fill-opacity="0.12"/>
+<line x1="454" y1="291" x2="510.13" y2="291" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="454" y1="284" x2="454" y2="298" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="510.13" y1="284" x2="510.13" y2="298" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="471.67" cy="291" r="5.6" fill="#e5484d" stroke="#ffffff" stroke-width="2"/>
+<text x="519.13" y="295.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 4.5</text>
 <text x="112" y="295.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#e5484d" text-anchor="end">Laravel</text>
-<text x="206" y="295.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">5.26 ms</text>
-<rect x="218" y="310" width="462.44" height="14" fill="#0ca678" fill-opacity="0.12"/>
-<line x1="654.04" y1="317" x2="730.38" y2="317" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="654.04" y1="310" x2="654.04" y2="324" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="730.38" y1="310" x2="730.38" y2="324" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="680.44" cy="317" r="5.6" fill="#0ca678" stroke="#ffffff" stroke-width="2"/>
-<text x="739.38" y="321.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 7.6</text>
+<text x="206" y="295.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">4.91 ms</text>
+<rect x="218" y="310" width="473.03" height="14" fill="#0ca678" fill-opacity="0.12"/>
+<line x1="654.98" y1="317" x2="775.79" y2="317" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="654.98" y1="310" x2="654.98" y2="324" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="775.79" y1="310" x2="775.79" y2="324" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="691.03" cy="317" r="5.6" fill="#0ca678" stroke="#ffffff" stroke-width="2"/>
+<text x="784.79" y="321.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 8.4</text>
 <text x="112" y="321.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#0ca678" text-anchor="end">Spiral</text>
-<text x="206" y="321.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">8.95 ms</text>
+<text x="206" y="321.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">9.15 ms</text>
 <text x="218" y="344" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="start">GET /items-fast</text>
-<rect x="218" y="356" width="56.08" height="14" fill="#3459e6" fill-opacity="0.12"/>
-<line x1="268.93" y1="363" x2="284.1" y2="363" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="268.93" y1="356" x2="268.93" y2="370" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="284.1" y1="356" x2="284.1" y2="370" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="274.08" cy="363" r="5.6" fill="#3459e6" stroke="#ffffff" stroke-width="2"/>
+<rect x="218" y="356" width="51.44" height="14" fill="#3459e6" fill-opacity="0.12"/>
+<line x1="263.96" y1="363" x2="279.43" y2="363" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="263.96" y1="356" x2="263.96" y2="370" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="279.43" y1="356" x2="279.43" y2="370" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="269.44" cy="363" r="5.6" fill="#3459e6" stroke="#ffffff" stroke-width="2"/>
 <text x="112" y="367.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#3459e6" text-anchor="end">Azera</text>
-<text x="206" y="367.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">1.09 ms</text>
-<rect x="218" y="382" width="100.58" height="14" fill="#8b5a2b" fill-opacity="0.12"/>
-<line x1="310.82" y1="389" x2="331.77" y2="389" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="310.82" y1="382" x2="310.82" y2="396" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="331.77" y1="382" x2="331.77" y2="396" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="318.58" cy="389" r="5.6" fill="#8b5a2b" stroke="#ffffff" stroke-width="2"/>
-<text x="340.77" y="393.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 1.8</text>
+<text x="206" y="367.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">0.995 ms</text>
+<rect x="218" y="382" width="108.75" height="14" fill="#8b5a2b" fill-opacity="0.12"/>
+<line x1="318.73" y1="389" x2="346.63" y2="389" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="318.73" y1="382" x2="318.73" y2="396" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="346.63" y1="382" x2="346.63" y2="396" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="326.75" cy="389" r="5.6" fill="#8b5a2b" stroke="#ffffff" stroke-width="2"/>
+<text x="355.63" y="393.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.1</text>
 <text x="112" y="393.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#8b5a2b" text-anchor="end">Phalcon</text>
-<text x="206" y="393.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">1.95 ms</text>
-<rect x="218" y="408" width="127.45" height="14" fill="#e8590c" fill-opacity="0.12"/>
-<line x1="338.51" y1="415" x2="359.74" y2="415" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="338.51" y1="408" x2="338.51" y2="422" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="359.74" y1="408" x2="359.74" y2="422" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="345.45" cy="415" r="5.6" fill="#e8590c" stroke="#ffffff" stroke-width="2"/>
-<text x="368.74" y="419.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.3</text>
+<text x="206" y="393.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.10 ms</text>
+<rect x="218" y="408" width="128.83" height="14" fill="#e8590c" fill-opacity="0.12"/>
+<line x1="338.15" y1="415" x2="366.03" y2="415" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="338.15" y1="408" x2="338.15" y2="422" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="366.03" y1="408" x2="366.03" y2="422" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="346.83" cy="415" r="5.6" fill="#e8590c" stroke="#ffffff" stroke-width="2"/>
+<text x="375.03" y="419.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.5</text>
 <text x="112" y="419.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#e8590c" text-anchor="end">CodeIgniter</text>
-<text x="206" y="419.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.47 ms</text>
-<rect x="218" y="434" width="143.22" height="14" fill="#d6409f" fill-opacity="0.12"/>
-<line x1="352.41" y1="441" x2="378.14" y2="441" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="352.41" y1="434" x2="352.41" y2="448" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="378.14" y1="434" x2="378.14" y2="448" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="361.22" cy="441" r="5.6" fill="#d6409f" stroke="#ffffff" stroke-width="2"/>
-<text x="387.14" y="445.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.6</text>
+<text x="206" y="419.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.49 ms</text>
+<rect x="218" y="434" width="145.65" height="14" fill="#d6409f" fill-opacity="0.12"/>
+<line x1="354" y1="441" x2="386.29" y2="441" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="354" y1="434" x2="354" y2="448" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="386.29" y1="434" x2="386.29" y2="448" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="363.65" cy="441" r="5.6" fill="#d6409f" stroke="#ffffff" stroke-width="2"/>
+<text x="395.29" y="445.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.8</text>
 <text x="112" y="445.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#d6409f" text-anchor="end">CakePHP</text>
-<text x="206" y="445.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.77 ms</text>
-<rect x="218" y="460" width="167.32" height="14" fill="#7048e8" fill-opacity="0.12"/>
-<line x1="373.39" y1="467" x2="404.96" y2="467" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="373.39" y1="460" x2="373.39" y2="474" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="404.96" y1="460" x2="404.96" y2="474" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="385.32" cy="467" r="5.6" fill="#7048e8" stroke="#ffffff" stroke-width="2"/>
-<text x="413.96" y="471.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 3.0</text>
+<text x="206" y="445.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.82 ms</text>
+<rect x="218" y="460" width="168.78" height="14" fill="#7048e8" fill-opacity="0.12"/>
+<line x1="373.86" y1="467" x2="410.6" y2="467" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="373.86" y1="460" x2="373.86" y2="474" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="410.6" y1="460" x2="410.6" y2="474" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="386.78" cy="467" r="5.6" fill="#7048e8" stroke="#ffffff" stroke-width="2"/>
+<text x="419.6" y="471.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 3.3</text>
 <text x="112" y="471.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#7048e8" text-anchor="end">Symfony</text>
-<text x="206" y="471.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">3.24 ms</text>
-<rect x="218" y="486" width="258.65" height="14" fill="#e5484d" fill-opacity="0.12"/>
-<line x1="459.3" y1="493" x2="507.92" y2="493" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="459.3" y1="486" x2="459.3" y2="500" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="507.92" y1="486" x2="507.92" y2="500" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="476.65" cy="493" r="5.6" fill="#e5484d" stroke="#ffffff" stroke-width="2"/>
-<text x="516.92" y="497.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 4.6</text>
+<text x="206" y="471.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">3.27 ms</text>
+<rect x="218" y="486" width="238.55" height="14" fill="#e5484d" fill-opacity="0.12"/>
+<line x1="437.68" y1="493" x2="488.45" y2="493" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="437.68" y1="486" x2="437.68" y2="500" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="488.45" y1="486" x2="488.45" y2="500" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="456.55" cy="493" r="5.6" fill="#e5484d" stroke="#ffffff" stroke-width="2"/>
+<text x="497.45" y="497.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 4.6</text>
 <text x="112" y="497.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#e5484d" text-anchor="end">Laravel</text>
-<text x="206" y="497.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">5.00 ms</text>
-<rect x="218" y="512" width="456.61" height="14" fill="#0ca678" fill-opacity="0.12"/>
-<line x1="644.71" y1="519" x2="735.62" y2="519" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="644.71" y1="512" x2="644.71" y2="526" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="735.62" y1="512" x2="735.62" y2="526" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="674.61" cy="519" r="5.6" fill="#0ca678" stroke="#ffffff" stroke-width="2"/>
-<text x="744.62" y="523.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 8.1</text>
+<text x="206" y="497.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">4.62 ms</text>
+<rect x="218" y="512" width="465.24" height="14" fill="#0ca678" fill-opacity="0.12"/>
+<line x1="649.78" y1="519" x2="760.94" y2="519" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="649.78" y1="512" x2="649.78" y2="526" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="760.94" y1="512" x2="760.94" y2="526" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="683.24" cy="519" r="5.6" fill="#0ca678" stroke="#ffffff" stroke-width="2"/>
+<text x="769.94" y="523.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 9.0</text>
 <text x="112" y="523.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#0ca678" text-anchor="end">Spiral</text>
-<text x="206" y="523.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">8.84 ms</text>
+<text x="206" y="523.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">9.00 ms</text>
 <text x="218" y="546" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="start">GET /items/1</text>
-<rect x="218" y="558" width="54.39" height="14" fill="#3459e6" fill-opacity="0.12"/>
-<line x1="267.02" y1="565" x2="283.05" y2="565" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="267.02" y1="558" x2="267.02" y2="572" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="283.05" y1="558" x2="283.05" y2="572" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="272.39" cy="565" r="5.6" fill="#3459e6" stroke="#ffffff" stroke-width="2"/>
+<rect x="218" y="558" width="50.86" height="14" fill="#3459e6" fill-opacity="0.12"/>
+<line x1="262.07" y1="565" x2="279.24" y2="565" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="262.07" y1="558" x2="262.07" y2="572" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="279.24" y1="558" x2="279.24" y2="572" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="268.86" cy="565" r="5.6" fill="#3459e6" stroke="#ffffff" stroke-width="2"/>
 <text x="112" y="569.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#3459e6" text-anchor="end">Azera</text>
-<text x="206" y="569.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">1.05 ms</text>
-<rect x="218" y="584" width="88.1" height="14" fill="#8b5a2b" fill-opacity="0.12"/>
-<line x1="298.26" y1="591" x2="318.42" y2="591" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="298.26" y1="584" x2="298.26" y2="598" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="318.42" y1="584" x2="318.42" y2="598" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="306.1" cy="591" r="5.6" fill="#8b5a2b" stroke="#ffffff" stroke-width="2"/>
-<text x="327.42" y="595.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 1.6</text>
+<text x="206" y="569.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">0.984 ms</text>
+<rect x="218" y="584" width="98.07" height="14" fill="#8b5a2b" fill-opacity="0.12"/>
+<line x1="306.95" y1="591" x2="332.15" y2="591" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="306.95" y1="584" x2="306.95" y2="598" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="332.15" y1="584" x2="332.15" y2="598" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="316.07" cy="591" r="5.6" fill="#8b5a2b" stroke="#ffffff" stroke-width="2"/>
+<text x="341.15" y="595.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 1.9</text>
 <text x="112" y="595.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#8b5a2b" text-anchor="end">Phalcon</text>
-<text x="206" y="595.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">1.70 ms</text>
-<rect x="218" y="610" width="124.09" height="14" fill="#e8590c" fill-opacity="0.12"/>
-<line x1="333.82" y1="617" x2="358.75" y2="617" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="333.82" y1="610" x2="333.82" y2="624" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="358.75" y1="610" x2="358.75" y2="624" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="342.09" cy="617" r="5.6" fill="#e8590c" stroke="#ffffff" stroke-width="2"/>
-<text x="367.75" y="621.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.3</text>
+<text x="206" y="595.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">1.90 ms</text>
+<rect x="218" y="610" width="125.9" height="14" fill="#e8590c" fill-opacity="0.12"/>
+<line x1="334.57" y1="617" x2="363.82" y2="617" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="334.57" y1="610" x2="334.57" y2="624" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="363.82" y1="610" x2="363.82" y2="624" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="343.9" cy="617" r="5.6" fill="#e8590c" stroke="#ffffff" stroke-width="2"/>
+<text x="372.82" y="621.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.5</text>
 <text x="112" y="621.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#e8590c" text-anchor="end">CodeIgniter</text>
-<text x="206" y="621.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.40 ms</text>
-<rect x="218" y="636" width="136.07" height="14" fill="#d6409f" fill-opacity="0.12"/>
-<line x1="346.01" y1="643" x2="371.47" y2="643" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="346.01" y1="636" x2="346.01" y2="650" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="371.47" y1="636" x2="371.47" y2="650" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="354.07" cy="643" r="5.6" fill="#d6409f" stroke="#ffffff" stroke-width="2"/>
-<text x="380.47" y="647.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.5</text>
+<text x="206" y="621.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.44 ms</text>
+<rect x="218" y="636" width="138.64" height="14" fill="#d6409f" fill-opacity="0.12"/>
+<line x1="347.28" y1="643" x2="377.54" y2="643" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="347.28" y1="636" x2="347.28" y2="650" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="377.54" y1="636" x2="377.54" y2="650" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="356.64" cy="643" r="5.6" fill="#d6409f" stroke="#ffffff" stroke-width="2"/>
+<text x="386.54" y="647.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.7</text>
 <text x="112" y="647.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#d6409f" text-anchor="end">CakePHP</text>
-<text x="206" y="647.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.63 ms</text>
-<rect x="218" y="662" width="137.57" height="14" fill="#7048e8" fill-opacity="0.12"/>
-<line x1="344.04" y1="669" x2="375.76" y2="669" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="344.04" y1="662" x2="344.04" y2="676" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="375.76" y1="662" x2="375.76" y2="676" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="355.57" cy="669" r="5.6" fill="#7048e8" stroke="#ffffff" stroke-width="2"/>
-<text x="384.76" y="673.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.5</text>
+<text x="206" y="647.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.68 ms</text>
+<rect x="218" y="662" width="138.71" height="14" fill="#7048e8" fill-opacity="0.12"/>
+<line x1="344.81" y1="669" x2="378.68" y2="669" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="344.81" y1="662" x2="344.81" y2="676" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="378.68" y1="662" x2="378.68" y2="676" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="356.71" cy="669" r="5.6" fill="#7048e8" stroke="#ffffff" stroke-width="2"/>
+<text x="387.68" y="673.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.7</text>
 <text x="112" y="673.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#7048e8" text-anchor="end">Symfony</text>
-<text x="206" y="673.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.66 ms</text>
-<rect x="218" y="688" width="253.3" height="14" fill="#e5484d" fill-opacity="0.12"/>
-<line x1="454.22" y1="695" x2="501.68" y2="695" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="454.22" y1="688" x2="454.22" y2="702" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="501.68" y1="688" x2="501.68" y2="702" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="471.3" cy="695" r="5.6" fill="#e5484d" stroke="#ffffff" stroke-width="2"/>
-<text x="510.68" y="699.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 4.7</text>
+<text x="206" y="673.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.68 ms</text>
+<rect x="218" y="688" width="234.89" height="14" fill="#e5484d" fill-opacity="0.12"/>
+<line x1="434.93" y1="695" x2="487.07" y2="695" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="434.93" y1="688" x2="434.93" y2="702" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="487.07" y1="688" x2="487.07" y2="702" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="452.89" cy="695" r="5.6" fill="#e5484d" stroke="#ffffff" stroke-width="2"/>
+<text x="496.07" y="699.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 4.6</text>
 <text x="112" y="699.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#e5484d" text-anchor="end">Laravel</text>
-<text x="206" y="699.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">4.90 ms</text>
-<rect x="218" y="714" width="458" height="14" fill="#0ca678" fill-opacity="0.12"/>
-<line x1="646.26" y1="721" x2="737.96" y2="721" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="646.26" y1="714" x2="646.26" y2="728" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="737.96" y1="714" x2="737.96" y2="728" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="676" cy="721" r="5.6" fill="#0ca678" stroke="#ffffff" stroke-width="2"/>
-<text x="746.96" y="725.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 8.4</text>
+<text x="206" y="699.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">4.55 ms</text>
+<rect x="218" y="714" width="462.09" height="14" fill="#0ca678" fill-opacity="0.12"/>
+<line x1="647.01" y1="721" x2="750.6" y2="721" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="647.01" y1="714" x2="647.01" y2="728" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="750.6" y1="714" x2="750.6" y2="728" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="680.09" cy="721" r="5.6" fill="#0ca678" stroke="#ffffff" stroke-width="2"/>
+<text x="759.6" y="725.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 9.1</text>
 <text x="112" y="725.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#0ca678" text-anchor="end">Spiral</text>
-<text x="206" y="725.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">8.86 ms</text>
+<text x="206" y="725.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">8.94 ms</text>
 <text x="218" y="748" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="start">POST /items</text>
-<rect x="218" y="760" width="111.58" height="14" fill="#3459e6" fill-opacity="0.12"/>
-<line x1="317.65" y1="767" x2="345.21" y2="767" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="317.65" y1="760" x2="317.65" y2="774" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="345.21" y1="760" x2="345.21" y2="774" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="329.58" cy="767" r="5.6" fill="#3459e6" stroke="#ffffff" stroke-width="2"/>
+<rect x="218" y="760" width="106.01" height="14" fill="#3459e6" fill-opacity="0.12"/>
+<line x1="310.6" y1="767" x2="340.1" y2="767" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="310.6" y1="760" x2="310.6" y2="774" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="340.1" y1="760" x2="340.1" y2="774" stroke="#3459e6" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="324.01" cy="767" r="5.6" fill="#3459e6" stroke="#ffffff" stroke-width="2"/>
 <text x="112" y="771.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#3459e6" text-anchor="end">Azera</text>
-<text x="206" y="771.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.16 ms</text>
-<rect x="218" y="786" width="142.43" height="14" fill="#8b5a2b" fill-opacity="0.12"/>
-<line x1="310.78" y1="793" x2="379.28" y2="793" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="310.78" y1="786" x2="310.78" y2="800" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="379.28" y1="786" x2="379.28" y2="800" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="360.43" cy="793" r="5.6" fill="#8b5a2b" stroke="#ffffff" stroke-width="2"/>
-<text x="388.28" y="797.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 1.3</text>
+<text x="206" y="771.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.05 ms</text>
+<rect x="218" y="786" width="154.08" height="14" fill="#8b5a2b" fill-opacity="0.12"/>
+<line x1="326.35" y1="793" x2="397.26" y2="793" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="326.35" y1="786" x2="326.35" y2="800" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="397.26" y1="786" x2="397.26" y2="800" stroke="#8b5a2b" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="372.08" cy="793" r="5.6" fill="#8b5a2b" stroke="#ffffff" stroke-width="2"/>
+<text x="406.26" y="797.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 1.5</text>
 <text x="112" y="797.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#8b5a2b" text-anchor="end">Phalcon</text>
-<text x="206" y="797.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.76 ms</text>
-<rect x="218" y="812" width="180.49" height="14" fill="#e8590c" fill-opacity="0.12"/>
-<line x1="384.67" y1="819" x2="420.82" y2="819" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="384.67" y1="812" x2="384.67" y2="826" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="420.82" y1="812" x2="420.82" y2="826" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="398.49" cy="819" r="5.6" fill="#e8590c" stroke="#ffffff" stroke-width="2"/>
-<text x="429.82" y="823.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 1.6</text>
+<text x="206" y="797.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">2.98 ms</text>
+<rect x="218" y="812" width="181.89" height="14" fill="#e8590c" fill-opacity="0.12"/>
+<line x1="348.72" y1="819" x2="427.4" y2="819" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="348.72" y1="812" x2="348.72" y2="826" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="427.4" y1="812" x2="427.4" y2="826" stroke="#e8590c" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="399.89" cy="819" r="5.6" fill="#e8590c" stroke="#ffffff" stroke-width="2"/>
+<text x="436.4" y="823.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 1.7</text>
 <text x="112" y="823.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#e8590c" text-anchor="end">CodeIgniter</text>
-<text x="206" y="823.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">3.49 ms</text>
-<rect x="218" y="838" width="190.95" height="14" fill="#7048e8" fill-opacity="0.12"/>
-<line x1="388.36" y1="845" x2="432.15" y2="845" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="388.36" y1="838" x2="388.36" y2="852" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="432.15" y1="838" x2="432.15" y2="852" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="408.95" cy="845" r="5.6" fill="#7048e8" stroke="#ffffff" stroke-width="2"/>
-<text x="441.15" y="849.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 1.7</text>
+<text x="206" y="823.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">3.52 ms</text>
+<rect x="218" y="838" width="189.47" height="14" fill="#7048e8" fill-opacity="0.12"/>
+<line x1="385.35" y1="845" x2="434.43" y2="845" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="385.35" y1="838" x2="385.35" y2="852" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="434.43" y1="838" x2="434.43" y2="852" stroke="#7048e8" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="407.47" cy="845" r="5.6" fill="#7048e8" stroke="#ffffff" stroke-width="2"/>
+<text x="443.43" y="849.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 1.8</text>
 <text x="112" y="849.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#7048e8" text-anchor="end">Symfony</text>
-<text x="206" y="849.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">3.69 ms</text>
-<rect x="218" y="864" width="191.41" height="14" fill="#d6409f" fill-opacity="0.12"/>
-<line x1="379.09" y1="871" x2="432.63" y2="871" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="379.09" y1="864" x2="379.09" y2="878" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="432.63" y1="864" x2="432.63" y2="878" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="409.41" cy="871" r="5.6" fill="#d6409f" stroke="#ffffff" stroke-width="2"/>
-<text x="441.63" y="875.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 1.7</text>
+<text x="206" y="849.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">3.67 ms</text>
+<rect x="218" y="864" width="197.98" height="14" fill="#d6409f" fill-opacity="0.12"/>
+<line x1="390.59" y1="871" x2="447.28" y2="871" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="390.59" y1="864" x2="390.59" y2="878" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="447.28" y1="864" x2="447.28" y2="878" stroke="#d6409f" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="415.98" cy="871" r="5.6" fill="#d6409f" stroke="#ffffff" stroke-width="2"/>
+<text x="456.28" y="875.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 1.9</text>
 <text x="112" y="875.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#d6409f" text-anchor="end">CakePHP</text>
-<text x="206" y="875.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">3.70 ms</text>
-<rect x="218" y="890" width="315.67" height="14" fill="#e5484d" fill-opacity="0.12"/>
-<line x1="497.24" y1="897" x2="570.03" y2="897" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="497.24" y1="890" x2="497.24" y2="904" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="570.03" y1="890" x2="570.03" y2="904" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="533.67" cy="897" r="5.6" fill="#e5484d" stroke="#ffffff" stroke-width="2"/>
-<text x="579.03" y="901.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.8</text>
+<text x="206" y="875.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">3.83 ms</text>
+<rect x="218" y="890" width="300.86" height="14" fill="#e5484d" fill-opacity="0.12"/>
+<line x1="471.55" y1="897" x2="557.31" y2="897" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="471.55" y1="890" x2="471.55" y2="904" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="557.31" y1="890" x2="557.31" y2="904" stroke="#e5484d" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="518.86" cy="897" r="5.6" fill="#e5484d" stroke="#ffffff" stroke-width="2"/>
+<text x="566.31" y="901.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 2.8</text>
 <text x="112" y="901.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#e5484d" text-anchor="end">Laravel</text>
-<text x="206" y="901.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">6.11 ms</text>
-<rect x="218" y="916" width="525.78" height="14" fill="#0ca678" fill-opacity="0.12"/>
-<line x1="675.13" y1="923" x2="821.85" y2="923" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
-<line x1="675.13" y1="916" x2="675.13" y2="930" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
-<line x1="821.85" y1="916" x2="821.85" y2="930" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
-<circle cx="743.78" cy="923" r="5.6" fill="#0ca678" stroke="#ffffff" stroke-width="2"/>
-<text x="830.85" y="927.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 4.7</text>
+<text x="206" y="901.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">5.82 ms</text>
+<rect x="218" y="916" width="529.19" height="14" fill="#0ca678" fill-opacity="0.12"/>
+<line x1="685.08" y1="923" x2="836.45" y2="923" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+<line x1="685.08" y1="916" x2="685.08" y2="930" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
+<line x1="836.45" y1="916" x2="836.45" y2="930" stroke="#0ca678" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="747.19" cy="923" r="5.6" fill="#0ca678" stroke="#ffffff" stroke-width="2"/>
+<text x="845.45" y="927.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="400" fill="#94a3b8" text-anchor="start" stroke="#ffffff" stroke-width="3" paint-order="stroke" stroke-linejoin="round">x 5.0</text>
 <text x="112" y="927.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#0ca678" text-anchor="end">Spiral</text>
 <text x="206" y="927.5" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="end">10.2 ms</text>
 </svg>
