@@ -36,9 +36,9 @@ class Database
 
 	protected array $options;
 
-	protected PDO $pdo;
+	protected ?PDO $pdo = null;
 
-	protected PDOStatement $statement;
+	protected ?PDOStatement $statement = null;
 
 	protected int $transactionLevel = 0;
 
