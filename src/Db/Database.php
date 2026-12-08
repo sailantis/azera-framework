@@ -563,7 +563,7 @@ class Database
 	 */
 	public function rowCount(): int
 	{
-		return isset($this->statement) ? $this->statement->rowCount() : 0;
+		return $this->statement?->rowCount() ?? 0;
 	}
 
 	/**
@@ -572,7 +572,7 @@ class Database
 	public function getDefaultFetchMode(): int
 	{
 		// Use the framework default when no PDO connection is available.
-		return $this->defaultFetchMode ??= isset($this->pdo)
+		return $this->defaultFetchMode ??= $this->pdo !== null
 			? $this->pdo->getAttribute(PDO::ATTR_DEFAULT_FETCH_MODE)
 			: PDO::FETCH_OBJ;
 	}
