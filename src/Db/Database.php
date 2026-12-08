@@ -22,7 +22,7 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use RuntimeException;
 
 /**
- * Class Database
+ * Manage a PDO connection and execute database operations.
  */
 class Database
 {
@@ -53,30 +53,29 @@ class Database
 	protected ?int $defaultFetchMode = null;
 
 	/**
-	 * One idle statement per SQL query. Borrowing removes it from the pool, so live
-	 * ResultSets never share a cursor. Return statements only when the ResultSet is
-	 * destroyed, not on `closeCursor()`; a closed ResultSet remains fetchable and must
-	 * continue returning `false`. Regression tests cover both rules.
+	 * Idle statements keyed by SQL. A borrowed statement is removed from the
+	 * pool so active result sets never share a cursor. Result-producing
+	 * statements return only when their ResultSet is destroyed, not when its
+	 * cursor is closed; statements without result columns return immediately.
 	 *
 	 * @var array<string, PDOStatement>
 	 */
 	protected array $idleStatements = [];
 
 	/**
-	 * Maximum idle statements per connection. Reaching the limit clears the pool to
-	 * bound memory use in long-lived workers with dynamic SQL.
+	 * Maximum number of pooled statements per connection. The pool is cleared
+	 * when this limit is reached.
 	 */
 	protected int $statementCacheLimit = 64;
 
 	/**
-	 * Whether to reuse prepared statements. Disabled by default because the benefit
-	 * outside SQLite, including with emulated prepares (`pdo_mysql`'s default), is
-	 * unproven. Enable after measuring; see {@see Database::useStatementCache()}.
+	 * Whether to reuse prepared statements. Disabled by default; see
+	 * {@see Database::useStatementCache()} before enabling.
 	 */
 	protected bool $statementCacheEnabled = false;
 
 	/**
-	 * Create a new database connection using the provided DSN, credentials and options.
+	 * Create a database connection with the given DSN, credentials, and options.
 	 * @param string $dsn
 	 * @param string $user
 	 * @param string $pass
@@ -94,11 +93,11 @@ class Database
 		$this->pass          = $pass;
 
 		$this->options = $options + [
-			PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_OBJ,
-			PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-		];
+				PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_OBJ,
+				PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+			];
 
-		// Extract driver name from DSN
+		// Read the driver name from the DSN.
 		$driver = strstr($dsn, ':', true);
 		if ($driver === false) {
 			throw new Exception("Invalid DSN string: $dsn");
@@ -106,7 +105,7 @@ class Database
 		$this->driverName = strtolower($driver);
 
 		if ($this->driverName === 'mysql') {
-			// ANSI quotes requires extra query. For performance reasons we will stick with backticks for MySQL.
+			// Use backticks for MySQL to avoid an extra query for ANSI mode.
 			$this->quoteChar = '`';
 		}
 
@@ -114,7 +113,7 @@ class Database
 	}
 
 	/**
-	 * Establish a new PDO connection using the current configuration
+	 * Establish a PDO connection using the current configuration.
 	 * @throws Exception
 	 */
 	public function connect()
@@ -126,17 +125,14 @@ class Database
 			$this->options
 		);
 		$this->transactionLevel = 0;
-		// Statements belong to the handle that prepared them. Reusing one across a
-		// reconnect would execute against a connection it was not compiled on, which
-		// on a different server is a wrong-answer bug rather than an error.
+		// Prepared statements belong to their connection; discard them when
+		// replacing the connection.
 		$this->flushStatementCache();
 	}
 
 	/**
-	 * Resolve the event dispatcher from AppContext, cached on first call.
-	 *
-	 * Returns a NullEventDispatcher when no real dispatcher is registered,
-	 * so dispatch() is always safe and cheap (single no-op method call).
+	 * Return the event dispatcher, resolving and caching it on first use.
+	 * A no-op dispatcher is used when none is registered.
 	 */
 	public function events(): EventDispatcherInterface
 	{
@@ -144,14 +140,15 @@ class Database
 	}
 
 	/**
-	 * Configure automatic reconnection behavior with detailed options
-	 * @param bool $enabled Enable or disable auto-reconnect
-	 * @param int $maxAttempts Maximum number of retry attempts (0 for unlimited)
-	 * @param float $retryDelay Initial delay between retries in seconds
-	 * @param float $backoffMultiplier Multiplier for exponential backoff
-	 * @param float $maxRetryDelay Maximum delay between retries in seconds
-	 * @param bool $jitter Whether to add random jitter to retry delays
-	 * @param callable|null $onReconnect Optional callback invoked on successful reconnect (receives attempt number and db instance)
+	 * Configure automatic reconnection.
+	 *
+	 * @param bool $enabled Whether reconnection is enabled
+	 * @param int $maxAttempts Maximum attempts; 0 means unlimited
+	 * @param float $retryDelay Initial delay in seconds
+	 * @param float $backoffMultiplier Exponential backoff multiplier
+	 * @param float $maxRetryDelay Maximum delay in seconds
+	 * @param bool $jitter Whether retry delays include random jitter
+	 * @param callable|null $onReconnect Callback receiving the attempt number and this instance
 	 * @return $this
 	 */
 	public function setAutoReconnect(
@@ -176,7 +173,7 @@ class Database
 	}
 
 	/**
-	 * Get auto-reconnect configuration
+	 * Return the auto-reconnect configuration.
 	 * @return bool|array
 	 */
 	public function getAutoReconnect(): bool|array
@@ -185,7 +182,10 @@ class Database
 	}
 
 	/**
-	 * Execute a SQL statement with optional parameters and return the resulting statement or success status.
+	 * Execute SQL with optional parameters.
+	 *
+	 * Returns the PDO statement when the query has result columns, or true
+	 * when it does not.
 	 * @param string $statement SQL statement to execute
 	 * @param array|null $params Optional parameters for prepared statements
 	 * @return bool|PDOStatement
@@ -217,7 +217,11 @@ class Database
 					throw $ex;
 				}
 				$this->statement = $stmt;
-				return ($stmt->columnCount() > 0) ? $stmt : true;
+				if ($stmt->columnCount() > 0) {
+					return $stmt;
+				}
+				$this->releaseStatement($statement, $stmt);
+				return true;
 			} catch (PDOException $exception) {
 				$this->processPdoException($exception, 'query', $statement, $params);
 			} finally {
@@ -234,7 +238,13 @@ class Database
 	/**
 	 * Enable or disable reuse of prepared statements between calls.
 	 *
-	 * Benchmark results:
+	 * This feature is experimental and disabled by default. Statement-level
+	 * gains have been measured, but endpoint-level results are within benchmark
+	 * noise. The statement pool is covered by tests, including the read paths
+	 * used by `selectRow()` and `selectAll()`.
+	 *
+	 * Statement-level measurements (2026-12-08):
+	 *
 	 * ```
 	 * driver               prepare-each    prepared-once   win
 	 * sqlite               36.80 µs        30.30 µs        +6.50 µs  (+18%)
@@ -242,6 +252,18 @@ class Database
 	 * mysql, emulate off   98.00           45.50           +52.50 µs (+54%)
 	 * pgsql                128.00          39.30           +88.70 µs (+69%)
 	 * ```
+	 *
+	 * Endpoint measurements:
+	 *
+	 * ```
+	 * GET /items       -19.2 µs   (noise; flips sign between runs)
+	 * GET /items/1      +3.8 µs   (noise)
+	 * GET /api/items    -0.6 µs   (noise)
+	 * GET /items-qb/1  +13.1 µs   (noise)
+	 * ```
+	 *
+	 * Results vary by driver; the endpoint measurements are within noise.
+	 * Measure against the target workload before enabling the cache.
 	 *
 	 * @param bool $enabled Whether to reuse statements.
 	 * @param int  $limit   Maximum idle statements held per connection.
@@ -259,7 +281,7 @@ class Database
 	}
 
 	/**
-	 * Whether statements are reused between calls. See {@see Database::useStatementCache()}.
+	 * Whether statement reuse is enabled.
 	 */
 	public function usesStatementCache(): bool
 	{
@@ -267,10 +289,10 @@ class Database
 	}
 
 	/**
-	 * Take a pooled statement for this SQL, or null when the pool has none idle.
+	 * Remove and return an idle statement for this SQL, if available.
 	 *
-	 * Removal is the safety property, not an optimisation: see
-	 * {@see Database::$idleStatements}.
+	 * Callers must bind parameters on each execution because PDO statements
+	 * retain values from their previous execution.
 	 */
 	protected function takeIdleStatement(string $statement): ?PDOStatement
 	{
@@ -289,20 +311,22 @@ class Database
 	}
 
 	/**
-	 * Offer an exhausted statement back to the pool.
+	 * Return an exhausted statement to the pool.
 	 *
-	 * Called through {@see Database::releaseStatement()}, which a `ResultSet` reaches
-	 * on `closeCursor()` and on destruction. A returned statement is always
-	 * `closeCursor()`ed first: on SQLite in WAL mode an open cursor holds a read
-	 * snapshot, and handing one back to the pool would keep that snapshot alive on
-	 * the connection, blocking writers from other connections.
-	 *
-	 * Releasing is best-effort and idempotent - a slot that is already occupied keeps
-	 * what it has rather than replacing it, so a double release cannot pin two
-	 * statements in one slot and lose one of them.
+	 * The cursor is closed before reuse; in SQLite WAL mode, an open cursor
+	 * can retain a read snapshot and block writers. Releasing is best-effort:
+	 * occupied slots are left unchanged, and statements that cannot be reset
+	 * are discarded.
 	 */
 	public function releaseStatement(string $statement, PDOStatement $stmt): void
 	{
+		try {
+			$stmt->closeCursor();
+		} catch (\Throwable) {
+			// Discard statements that cannot be reset.
+			return;
+		}
+
 		if (!$this->statementCacheEnabled) {
 			return;
 		}
@@ -315,22 +339,14 @@ class Database
 			return;
 		}
 
-		try {
-			$stmt->closeCursor();
-		} catch (\Throwable) {
-			// A statement that cannot be reset is not worth pooling; dropping it is
-			// always safe because the pool is an optimisation.
-			return;
-		}
-
 		$this->idleStatements[$statement] = $stmt;
 	}
 
 	/**
-	 * Drop every pooled statement.
+	 * Clear the statement pool.
 	 *
-	 * Called when the connection is replaced (see {@see Database::connect()}), because
-	 * statements prepared on the previous handle cannot be executed on the new one.
+	 * Called when the connection is replaced because prepared statements
+	 * belong to their original connection.
 	 */
 	public function flushStatementCache(): void
 	{
@@ -338,11 +354,7 @@ class Database
 	}
 
 	/**
-	 * Prepare a SQL statement and return a Statement wrapper.
-	 *
-	 * Each call returns an independent Statement that owns its PDO
-	 * statement, so any number of statements can be prepared and executed
-	 * concurrently without clobbering a single shared slot.
+	 * Prepare SQL and return a wrapper for the PDO statement.
 	 *
 	 * @param string $statement SQL statement to prepare
 	 * @return Statement
@@ -370,18 +382,16 @@ class Database
 
 	/**
 	 * @param PDOException $exception
-	 * @param string $operation The database operation that failed.
-	 * @param string|null $sql The SQL statement that failed, if known.
-	 * @param array|null $params Bound parameters for the failed statement, if known.
+	 * @param string $operation Failed database operation
+	 * @param string|null $sql Failed SQL statement, if known
+	 * @param array|null $params Bound parameters, if known
 	 * @throws Exception
 	 */
 	public function processPdoException(PDOException $exception, string $operation, ?string $sql = null, ?array $params = null)
 	{
 		$this->events()->dispatch(new DatabaseOperationFailed($this, $exception, $operation, $sql, $params));
 		$inTransaction = !empty($this->transactionLevel);
-		// PDO leaves errorInfo null (or driver-specific) on connection-level
-		// failures, so indexing it directly emitted a warning and masked the
-		// original exception.
+		// Connection-level errors may not include driver error information.
 		$driverCode = $exception->errorInfo[1] ?? $exception->getCode();
 		switch ($driverCode) {
 			case 1213:
@@ -389,7 +399,7 @@ class Database
 			case '40P01':
 
 			case 40001:
-				// Deadlock or timeout with automatic rollback occurred.
+				// Deadlock or timeout caused an automatic rollback.
 				if ($inTransaction) {
 					throw new TransactionLostException(
 						"Deadlock found when trying to get lock; try restarting transaction",
@@ -397,7 +407,7 @@ class Database
 						$exception
 					);
 				}
-				// Re-run last command
+				// Retry the failed statement.
 				return;
 			case 2006:
 
@@ -406,9 +416,9 @@ class Database
 			case 8001:
 			case 8004:
 			case 8006:
-				// PGSQL: 8006 Connection Exception
+				// PostgreSQL connection exceptions.
 				$this->handleReconnect($exception);
-				// Re-run last command
+				// Retry the failed statement after reconnecting.
 				return;
 		}
 		throw $exception;
@@ -416,19 +426,17 @@ class Database
 
 	protected function handleReconnect(?\Exception $exception = null)
 	{
-		// Get auto-reconnect configuration
+		// Normalize the reconnect configuration.
 		$config = is_array($this->autoReconnect)
 			? $this->autoReconnect
 			: ['enabled' => $this->autoReconnect];
 
-		// Check if auto-reconnect is enabled
+		// Return if reconnection is disabled.
 		if (!($config['enabled'] ?? false)) {
 			return;
 		}
 
-		$inTransaction = !empty($this->transactionLevel);
-
-		// Get configuration with defaults
+		// Apply defaults for unspecified retry options.
 		$maxAttempts       = $config['maxAttempts'] ?? null; // null = unlimited
 		$retryDelay        = $config['retryDelay'] ?? 1.0;
 		$backoffMultiplier = $config['backoffMultiplier'] ?? 2.0;
@@ -444,12 +452,12 @@ class Database
 				new ReconnectAttempt($this, $attempt, $currentDelay, $exception)
 			);
 
-			// Sleep with optional jitter
+			// Delay between attempts, with optional jitter.
 			if ($attempt > 1) {
-				// Don't sleep on first attempt
+				// Start the first attempt immediately.
 				$sleepTime = $currentDelay;
 				if ($useJitter) {
-					// Add Â±25% jitter to prevent thundering herd
+					// Vary the delay by up to 25% to spread concurrent retries.
 					$jitterRange = $sleepTime * 0.25;
 					$sleepTime += (mt_rand() / mt_getrandmax() * $jitterRange * 2) - $jitterRange;
 				}
@@ -468,7 +476,7 @@ class Database
 			try {
 				$this->connect();
 
-				// Success! Invoke callback if configured
+				// Invoke the callback after a successful connection.
 				if ($reconnectCallback !== null) {
 					try {
 						($reconnectCallback)($attempt, $this);
@@ -483,7 +491,7 @@ class Database
 					new Reconnected($this, $attempt)
 				);
 
-				// Re-run last command
+				// Retry the failed statement.
 				return;
 
 			} catch (\Exception $reconnectEx) {
@@ -491,20 +499,20 @@ class Database
 					new ReconnectFailed($this, $reconnectEx, $attempt)
 				);
 
-				// Calculate next delay with exponential backoff
+				// Increase the delay for the next attempt.
 				$currentDelay = min($currentDelay * $backoffMultiplier, $maxRetryDelay);
 				$attempt++;
 			}
 		}
 
-		// All retry attempts exhausted
+		// No attempts remain.
 		$this->events()->dispatch(
 			new ReconnectAborted($this, $attempt)
 		);
 	}
 
 	/**
-	 * Fetch a single row from the database as object, associative array, or numeric array depending on the specified fetch mode.
+	 * Fetch one row using the specified PDO fetch mode.
 	 * @param string $query
 	 * @param array|null $params
 	 * @param int $fetchMode
@@ -513,13 +521,21 @@ class Database
 	public function selectRow(string $query, ?array $params = null, int $fetchMode = PDO::FETCH_DEFAULT): array|bool
 	{
 		$sth = $this->query($query, $params);
-		$row = $sth->fetch($fetchMode);
-		$sth->closeCursor();
-		return $row;
+
+		if (!$sth instanceof PDOStatement) {
+			// Statements without result columns are not fetchable.
+			return $sth;
+		}
+
+		$result = $sth->fetch($fetchMode);
+
+		$this->releaseStatement($query, $sth);
+
+		return $result;
 	}
 
 	/**
-	 * Fetch all rows from the database as an array of objects, associative arrays, or numeric arrays depending on the specified fetch mode.
+	 * Fetch all rows using the specified PDO fetch mode.
 	 * @param string $query
 	 * @param array|null $params
 	 * @param int $fetchMode
@@ -527,14 +543,22 @@ class Database
 	 */
 	public function selectAll(string $query, ?array $params = null, int $fetchMode = PDO::FETCH_DEFAULT): array
 	{
-		$sth    = $this->query($query, $params);
+		$sth = $this->query($query, $params);
+
+		if (!$sth instanceof PDOStatement) {
+			// Statements without result columns are not fetchable.
+			return $sth;
+		}
+
 		$result = $sth->fetchAll($fetchMode);
-		$sth->closeCursor();
+
+		$this->releaseStatement($query, $sth);
+
 		return $result;
 	}
 
 	/**
-	 * Return the number of rows affected by the last executed statement.
+	 * Return the affected-row count for the last statement.
 	 * @return int Number of affected rows, or 0 if no statement has been executed.
 	 */
 	public function rowCount(): int
@@ -543,24 +567,18 @@ class Database
 	}
 
 	/**
-	 * Driver's default row fetch mode — the mode ResultSet uses when no
-	 * explicit mode is given. The value is fixed by the constructor options,
-	 * so it is resolved once and cached; getAttribute() is not re-read for
-	 * every result set.
+	 * Return the driver's default fetch mode, cached after the first lookup.
 	 */
 	public function getDefaultFetchMode(): int
 	{
-		// Without an established driver handle (e.g. not yet connected,
-		// or a test double that skips the constructor), fall back to the
-		// framework's configured default.
+		// Use the framework default when no PDO connection is available.
 		return $this->defaultFetchMode ??= isset($this->pdo)
 			? $this->pdo->getAttribute(PDO::ATTR_DEFAULT_FETCH_MODE)
 			: PDO::FETCH_OBJ;
 	}
 
 	/**
-	 * Whether a transaction is currently active on this connection
-	 * (including nested savepoint levels).
+	 * Whether a transaction or nested savepoint is active.
 	 */
 	public function inTransaction(): bool
 	{
@@ -597,14 +615,15 @@ class Database
 	}
 
 	/**
-	 * Begin a new transaction, or create a savepoint if nested transactions are enabled and a transaction is already active.
-	 * @param bool $nesting Whether to use savepoints for nested transactions (if supported by the driver).
-	 * @return bool|int True or the number of affected rows on success.
-	 * @throws RuntimeException If the transaction cannot be started.
+	 * Begin a transaction or, when nested, create a savepoint.
+	 *
+	 * @param bool $nesting Whether to create a savepoint for a nested transaction
+	 * @return bool|int Driver result, or false when nesting is disabled
+	 * @throws RuntimeException If the transaction cannot be started
 	 */
 	public function begin(bool $nesting = true): bool|int
 	{
-		// Nothing to nest onto: report "not started" without consuming a level.
+		// Do not change the level when nesting is disabled.
 		if ($this->transactionLevel > 0 && !$nesting) {
 			return false;
 		}
@@ -634,8 +653,7 @@ class Database
 			}
 			return $result;
 		} catch (PDOException $exception) {
-			// Nothing was opened: give the level back, otherwise every later
-			// rollback() would try to unwind a transaction the driver never started.
+			// Restore the level because the driver did not start a transaction.
 			$this->transactionLevel = $level - 1;
 			$this->processPdoException($exception, 'beginTransaction');
 			throw $exception;
@@ -647,10 +665,11 @@ class Database
 	}
 
 	/**
-	 * Commit the current transaction or release the current savepoint (for nested transactions).
-	 * @param bool $nesting Whether to use savepoints for nested transactions (if supported by the driver).
-	 * @return bool|int True or the number of affected rows on success.
-	 * @throws RuntimeException If there is no active transaction.
+	 * Commit the transaction or release the current savepoint.
+	 *
+	 * @param bool $nesting Whether nested transaction levels use savepoints
+	 * @return bool|int Driver result, or false when nested handling is disabled
+	 * @throws RuntimeException If no transaction is active
 	 */
 	public function commit(bool $nesting = true): bool|int
 	{
@@ -660,7 +679,7 @@ class Database
 			);
 		}
 
-		// Nothing was opened for this level, so there is nothing to close.
+		// This level has no savepoint to release.
 		if ($this->transactionLevel > 1 && !$nesting) {
 			return false;
 		}
@@ -687,8 +706,7 @@ class Database
 				$ex->errorInfo = $info;
 				throw $ex;
 			}
-			// Consume the level only once the driver has accepted the commit, so a
-			// failed commit still leaves a transaction the caller can roll back.
+			// Decrement only after the driver accepts the commit.
 			$this->transactionLevel = $level - 1;
 			return $result;
 		} catch (PDOException $exception) {
@@ -703,9 +721,10 @@ class Database
 	}
 
 	/**
-	 * Rollback the current transaction or to a savepoint if nesting is enabled and supported by the driver.
-	 * @param bool $nesting Whether to use savepoints for nested transactions (if supported by the driver)
-	 * @return bool|int
+	 * Roll back the transaction or to the current savepoint.
+	 *
+	 * @param bool $nesting Whether nested transaction levels use savepoints
+	 * @return bool|int Driver result, or false when nested handling is disabled
 	 * @throws \Exception
 	 */
 	public function rollback(bool $nesting = true): bool|int
@@ -756,17 +775,12 @@ class Database
 	}
 
 	/**
-	 * Re-align the nesting counter with the driver after a failed commit/rollback.
+	 * Reconcile the nesting counter with the connection after a failed
+	 * commit or rollback.
 	 *
-	 * A failed COMMIT does not mean the transaction survives: MySQL and PostgreSQL
-	 * discard it (deadlock, deferred constraint), while SQLite leaves it open.
-	 * Keeping the pre-call counter therefore either orphans a live transaction or
-	 * reports one the server already discarded, and the next rollback() then
-	 * replaces the real error with "There is no active transaction".
-	 *
-	 * The driver is authoritative: when it reports no open transaction the counter
-	 * is reset to zero; when it still reports one, the level is kept so the caller
-	 * can unwind it.
+	 * Drivers differ on whether a failed operation leaves the transaction
+	 * open. Reset the counter when PDO reports no active transaction; otherwise
+	 * preserve the level so the caller can roll it back.
 	 */
 	private function reconcileTransactionLevel(): void
 	{
@@ -783,9 +797,9 @@ class Database
 	}
 
 	/**
-	 * Quote a string for use in a query.
+	 * Quote a string value for SQL.
 	 * @param ?string $str
-	 * @return string
+	 * @return bool|string Quoted value, or false if PDO cannot quote it
 	 */
 	public function quote(?string $str): bool|string
 	{
@@ -797,10 +811,12 @@ class Database
 	}
 
 	/**
-	 * Quote one or more identifier parts (schema, table, column) using the driver-appropriate quote character.
-	 * Parts are joined with a dot separator. NULL parts are skipped. "*" is passed through unquoted.
-	 * @param string|null ...$args Identifier parts to quote and join (e.g. schema, table, column).
-	 * @return string Fully quoted identifier string.
+	 * Quote and join identifier parts using the driver's quote character.
+	 *
+	 * Null parts are skipped and `*` is left unquoted.
+	 *
+	 * @param string|null ...$args Identifier parts, such as schema, table, or column
+	 * @return string Quoted identifier
 	 */
 	public function quoteIdentifier(?string ...$args): string
 	{
@@ -828,8 +844,7 @@ class Database
 	}
 
 	/**
-	 * Return the underlying PDO connection instance.
-	 * @return PDO|null The PDO instance, or null if not connected.
+	 * Return the underlying PDO connection.
 	 */
 	public function getInternalConnection(): ?PDO
 	{
@@ -837,8 +852,7 @@ class Database
 	}
 
 	/**
-	 * Create a new Query builder instance associated with this database connection.
-	 * @return Query
+	 * Create a query builder using this connection.
 	 */
 	public function builder(): Query
 	{
@@ -846,10 +860,10 @@ class Database
 	}
 
 	/**
-	 * Whether the connected server supports the RETURNING clause on INSERT/UPDATE/DELETE.
+	 * Whether this server supports RETURNING on INSERT, UPDATE, and DELETE.
 	 *
-	 * PostgreSQL supports it natively. MySQL 8.0.27+, MariaDB 10.5.0+ and SQLite 3.35+
-	 * also support it. Older servers must fall back to lastInsertId() for ID backfilling.
+	 * Supported versions are PostgreSQL, MySQL 8.0.27+, MariaDB 10.5.0+, and
+	 * SQLite 3.35+.
 	 *
 	 * @return bool
 	 */
@@ -862,9 +876,8 @@ class Database
 					$supportsReturning = true;
 					break;
 				case 'mysql':
-					// MariaDB connects through the PDO MySQL driver, so its
-					// version string (e.g. "10.4.28-MariaDB") must be
-					// detected separately.
+					// MariaDB uses PDO's MySQL driver and needs a separate
+					// version check.
 					$version = (string) $this->pdo->getAttribute(PDO::ATTR_SERVER_VERSION);
 					if (stripos($version, 'mariadb') !== false) {
 						$supportsReturning = version_compare($version, '10.5.0', '>=');
@@ -884,8 +897,7 @@ class Database
 	}
 
 	/**
-	 * Return the lowercase database driver name extracted from the DSN (e.g. "mysql", "pgsql", "sqlite").
-	 * @return string Driver name.
+	 * Return the lowercase driver name parsed from the DSN.
 	 */
 	public function getDriver(): string
 	{
