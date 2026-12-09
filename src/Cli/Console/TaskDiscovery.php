@@ -12,6 +12,25 @@ use Azera\Cli\Task;
 trait TaskDiscovery
 {
     /**
+     * Whether {@see self::autodiscover()} also walks every PSR-4 root in
+     * composer.json, instead of only the registered namespaces.
+     *
+     * Off by default: the walk has to load every `*Task.php` it finds to learn
+     * whether it declares a task, so it runs include-time code for files that
+     * are not tasks at all. See {@see self::setScanPsr4Roots()}.
+     */
+    protected bool $scanPsr4Roots = false;
+
+    /** @var array<string,string>|null PSR-4 map (namespace prefix => absolute directory), cached per instance. */
+    protected ?array $psr4Map = null;
+
+    /** @var bool Whether findComposerRoot() has already resolved for this instance. */
+    protected bool $composerRootResolved = false;
+
+    /** @var string|null Result of findComposerRoot() for this instance. */
+    protected ?string $resolvedComposerRoot = null;
+
+    /**
      * Register a namespace to search for tasks. Namespaces are resolved to directories via PSR-4 rules.
      * By default, "App\\Tasks" is registered. The framework's own built-in tasks are pre-registered
      * directly without any filesystem scan.
@@ -54,6 +73,42 @@ trait TaskDiscovery
     public function setComposerRoot(?string $dir): void
     {
         $this->composerRoot = $dir;
+
+        // The PSR-4 map and the resolved root belong to the root that produced
+        // them, so pointing discovery at a different project has to discard
+        // both. Without this, a second Console in the same process silently
+        // keeps scanning the first project.
+        $this->psr4Map               = null;
+        $this->composerRootResolved = false;
+        $this->resolvedComposerRoot = null;
+    }
+
+    /**
+     * Also scan every PSR-4 root in composer.json during autodiscovery.
+     *
+     * Namespaces are the explicit contract: `App\Tasks` is registered by
+     * default and {@see self::addNamespace()} covers anything else. A
+     * whole-root walk finds the same files a registered namespace already
+     * finds, but casts a much wider net — it matches any `*Task.php` in any
+     * PSR-4 directory, including ones that are not tasks.
+     *
+     * Discovering whether a file declares a task requires loading it, so this
+     * walk runs include-time side effects for every matching file, and a
+     * syntactically valid but unrelated `*Task.php` will be executed without
+     * ever being registered. Enable it only for projects whose tasks live
+     * outside any declared namespace, and prefer `addNamespace()` instead.
+     *
+     * @param bool $enabled Whether {@see self::autodiscover()} walks all roots.
+     */
+    public function setScanPsr4Roots(bool $enabled = true): void
+    {
+        $this->scanPsr4Roots = $enabled;
+    }
+
+    /** Whether autodiscovery walks every PSR-4 root, not just registered namespaces. */
+    public function scansPsr4Roots(): bool
+    {
+        return $this->scanPsr4Roots;
     }
 
     /** Autodiscover tasks in all registered namespaces and paths */
@@ -63,7 +118,9 @@ trait TaskDiscovery
             $this->discoverNamespaceViaComposer($ns);
         }
 
-        $this->discoverComposerNamespaces();
+        if ($this->scanPsr4Roots) {
+            $this->discoverComposerNamespaces();
+        }
 
         foreach ($this->taskPaths as $path) {
             $this->discoverPath($path);
@@ -81,28 +138,31 @@ trait TaskDiscovery
     protected function discoverComposerNamespaces(): void
     {
         foreach ($this->readComposerPsr4() as $dir) {
-            // Recursively find every *Task.php under this PSR-4 root
+            // Recursively find every *Task.php under this PSR-4 root. The walk
+            // only registers classes the autoloader already knows ($requireFile
+            // = false): it guessed these files from a filename suffix, so it
+            // must not be the one to load them.
             foreach ($this->scanDirectory($dir, 'Task.php') as $file) {
-                $this->registerTaskFile($file);
+                $this->registerTaskFile($file, false);
             }
         }
     }
 
     /**
      * Return the full PSR-4 map from the nearest composer.json.
-     * Result is cached for the lifetime of this Console instance.
+     * Result is cached for the lifetime of this Console instance and
+     * invalidated by {@see self::setComposerRoot()}.
      *
      * @return array<string,string> namespace prefix => absolute directory
      */
     public function readComposerPsr4(): array
     {
-        static $cache = null;
-        if ($cache !== null) {
-            return $cache;
+        if ($this->psr4Map !== null) {
+            return $this->psr4Map;
         }
         $composerDir = $this->findComposerRoot();
         if ($composerDir === null) {
-            return $cache = [];
+            return $this->psr4Map = [];
         }
         $json   = json_decode(file_get_contents($composerDir . '/composer.json'), true);
         $raw    = $json['autoload']['psr-4'] ?? [];
@@ -110,7 +170,7 @@ trait TaskDiscovery
         foreach ($raw as $ns => $dir) {
             $result[$ns] = rtrim($composerDir . DIRECTORY_SEPARATOR . ltrim($dir, '/\\'), DIRECTORY_SEPARATOR);
         }
-        return $cache = $result;
+        return $this->psr4Map = $result;
     }
 
     protected function getMainScriptDirectory(): string
@@ -128,10 +188,8 @@ trait TaskDiscovery
      */
     public function findComposerRoot(): ?string
     {
-        static $cache = false;
-
-        if ($cache !== false) {
-            return $cache;
+        if ($this->composerRootResolved) {
+            return $this->resolvedComposerRoot;
         }
 
         // An explicitly provided project root always wins. This lets a bin
@@ -139,7 +197,7 @@ trait TaskDiscovery
         // CWD) point discovery at the project's composer.json instead of the
         // framework's own.
         if ($this->composerRoot !== null && is_file($this->composerRoot . '/composer.json')) {
-            return $cache = $this->composerRoot;
+            return $this->rememberComposerRoot($this->composerRoot);
         }
 
         // Walk up from the currently executing script, which is the most likely location for composer.json in a typical project.
@@ -147,7 +205,7 @@ trait TaskDiscovery
 
         while (true) {
             if (is_file($dir . '/composer.json')) {
-                return $cache = $dir;
+                return $this->rememberComposerRoot($dir);
             }
             $parent = dirname($dir);
             if ($parent === $dir) {
@@ -156,7 +214,15 @@ trait TaskDiscovery
             $dir = $parent;
         }
 
-        return $cache = null;
+        return $this->rememberComposerRoot(null);
+    }
+
+    /** Cache the resolved composer root for this instance and return it. */
+    private function rememberComposerRoot(?string $dir): ?string
+    {
+        $this->composerRootResolved = true;
+
+        return $this->resolvedComposerRoot = $dir;
     }
 
     /**
@@ -261,21 +327,40 @@ trait TaskDiscovery
     }
 
     /**
-     * Parse the namespace and class name directly from file content, then register the task if it is a valid Task subclass. This avoids any path/namespace guessing.
+     * Parse the namespace and class name directly from file content, then
+     * register the task if it is a valid, instantiable Task subclass. This
+     * avoids any path/namespace guessing.
+     *
+     * @param string $file        The PHP file to inspect.
+     * @param bool   $requireFile Whether to load $file when its class is not
+     *                            loadable. True for namespaces and directories
+     *                            the caller registered explicitly; false for
+     *                            files found by a filename-based guess.
      */
-    protected function registerTaskFile(string $file): void
+    protected function registerTaskFile(string $file, bool $requireFile = true): void
     {
         $class = $this->extractClassFromFile($file);
         if (!$class) {
             return;
         }
-        if (!class_exists($class)) {
+        if ($requireFile && !class_exists($class)) {
             require_once $file;
         }
-        if (class_exists($class) && is_subclass_of($class, Task::class)) {
-            $taskName = $this->taskNameFromClass($class);
-            $this->tasks[$taskName] = $class;
+        if (!class_exists($class) || !is_subclass_of($class, Task::class)) {
+            return;
         }
+
+        // A file ending in *Task.php is not necessarily a task: `BaseTask` is
+        // abstract and `Task.php` itself matches the suffix. Registering one
+        // of those makes it dispatchable and then fatals on
+        // `new $class()` with "Cannot instantiate abstract class".
+        $ref = new ReflectionClass($class);
+        if (!$ref->isInstantiable()) {
+            return;
+        }
+
+        $taskName = $this->taskNameFromClass($class);
+        $this->tasks[$taskName] = $class;
     }
 
     protected function taskNameFromClass(string $class): string
