@@ -193,4 +193,42 @@ final class StatementPoolReachTest extends TestCase
 
         $this->assertSame(1, (int) $db->rowCount());
     }
+
+    /**
+     * A read helper handed a statement with no result columns must say so.
+     *
+     * `selectAll()` used to return the literal `true` in that case, so
+     * `count($db->selectAll('DELETE ...'))` died with a TypeError far from the
+     * mistake. `selectRow()` returned the same `true`, which read as a row.
+     */
+    public function testSelectAllRejectsAStatementWithoutResultColumns(): void
+    {
+        $db = $this->db();
+
+        $this->expectException(\Azera\Db\Exception::class);
+        $this->expectExceptionMessage('no result columns');
+
+        $db->selectAll('DELETE FROM items WHERE id = ?', [99]);
+    }
+
+    /** Same contract for the single-row helper. */
+    public function testSelectRowRejectsAStatementWithoutResultColumns(): void
+    {
+        $db = $this->db();
+
+        $this->expectException(\Azera\Db\Exception::class);
+        $this->expectExceptionMessage('no result columns');
+
+        $db->selectRow('UPDATE items SET title = ? WHERE id = ?', ['x', 1]);
+    }
+
+    /** The declaration narrowed to `array`, which is what every override already says. */
+    public function testSelectAllDeclaresAnArrayReturnType(): void
+    {
+        $return = (new \ReflectionMethod(\Azera\Db\Database::class, 'selectAll'))->getReturnType();
+
+        $this->assertInstanceOf(\ReflectionNamedType::class, $return);
+        $this->assertSame('array', (string) $return);
+        $this->assertFalse($return->allowsNull());
+    }
 }
