@@ -530,7 +530,7 @@ class Database
         $sth = $this->query($query, $params);
 
         if (!$sth instanceof PDOStatement) {
-            throw $this->noResultColumns($query);
+            throw throw new Exception("Statement produces no result columns, there is nothing to fetch: $query");
         }
 
         $result = $sth->fetch($fetchMode);
@@ -558,7 +558,7 @@ class Database
         $sth = $this->query($query, $params);
 
         if (!$sth instanceof PDOStatement) {
-            throw $this->noResultColumns($query);
+            throw new Exception("Statement produces no result columns, there is nothing to fetch: $query");
         }
 
         $result = $sth->fetchAll($fetchMode);
@@ -566,17 +566,6 @@ class Database
         $this->releaseStatement($query, $sth);
 
         return $result;
-    }
-
-    /**
-     * Build the error raised when a read helper is handed a statement that
-     * produces no result columns.
-     */
-    protected function noResultColumns(string $query): Exception
-    {
-        return new Exception(
-            "Statement produces no result columns, there is nothing to fetch: $query. Use query() to execute a write statement."
-        );
     }
 
     /**
