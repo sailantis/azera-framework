@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Hex/RGB styles adapt to the terminal's color depth.** `Console` detects
+  support for 24-bit truecolor, the 256-color palette, or the basic 16-color
+  palette. It emits `\033[38;2;R;G;Bm` only when truecolor is supported. At
+  lower depths, a hex color maps to the nearest available palette entry; below
+  256 colors, only the named style in a style list (for example,
+  `['bcyan', '#2cc4eb']`) is applied. Previously, any TTY was treated as
+  truecolor. In terminals such as XShell over SSH with `TERM=xterm` and
+  `COLORTERM` unset, truecolor sequences could be interpreted as separate SGR
+  codes, affecting text and background colors. `Console::colorDepth()` and
+  `Console::setColorDepth()` expose the detected depth and allow it to be set.
+
+- **`NO_COLOR` and `TERM=dumb` disable styling.** `NO_COLOR` (any value) is now
+  honoured by `Console::hasColors()`, and `detectColorSupport()` returns false
+  for `TERM=dumb`.
+
 - **`Database::selectAll()` now returns `array`, and both read helpers require
   result columns.** Previously, `selectAll()` returned `true` for a statement
   with no result columns. For example, `count($db->selectAll('DELETE ...'))`

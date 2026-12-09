@@ -45,16 +45,23 @@ trait OutputRendering
     public const STYLE_MUTED = ['gray'];
 
     protected bool $useColors = false;
-    protected bool $hasTruecolor = false;
 
     /**
-     * Detect terminal color/truecolor support and initialise the trait's
-     * properties. Call once from the host class constructor.
+     * Detected ANSI color depth: 24 (truecolor), 8 (256-color palette)
+     * or 4 (basic 16 colors). Sequences above the detected depth are never
+     * emitted, because a terminal that does not understand them splits them
+     * into unrelated SGR codes.
+     */
+    protected int $colorDepth = 4;
+
+    /**
+     * Detect terminal color support and palette depth, and initialise the
+     * trait's properties. Call once from the host class constructor.
      */
     protected function initColors(): void
     {
-        $this->useColors    = $this->detectColorSupport();
-        $this->hasTruecolor = $this->useColors && $this->detectTruecolorSupport();
+        $this->colorDepth = $this->detectColorDepth();
+        $this->useColors  = $this->detectColorSupport();
     }
 
     // -------------------------------------------------------------------------
@@ -63,6 +70,11 @@ trait OutputRendering
 
     protected function detectColorSupport(): bool
     {
+        // NO_COLOR is the cross-tool opt-out; TERM=dumb means no escape codes.
+        if (getenv('NO_COLOR') !== false || strtolower(getenv('TERM') ?: '') === 'dumb') {
+            return false;
+        }
+
         if (PHP_OS_FAMILY === 'Windows') {
             return function_exists('sapi_windows_vt100_support')
                 && @sapi_windows_vt100_support(STDOUT);
@@ -71,110 +83,90 @@ trait OutputRendering
     }
 
     /**
-     * Check whether the terminal advertises 24-bit truecolor support.
+     * Detect how many colors the terminal actually renders.
      *
-     * Terminals that don't support truecolor may misinterpret the
-     * \033[38;2;R;G;Bm (foreground) escape sequence and render it as a
-     * background fill instead. This is commonly seen on XShell over SSH
-     * when the terminal type is set to a non-truecolor mode.
+     * Returns 24 for 24-bit truecolor, 8 for the 256-color palette and 4 for
+     * the basic 16 ANSI colors. Only truecolor may emit the
+     * \033[38;2;R;G;Bm sequence: a terminal limited to the 256-color palette
+     * parses it as the separate SGR codes 38, 2 and R;G;B — the color is lost
+     * and "2" turns on dim. A run of digits such as 44 in that sequence is read
+     * as a blue background. XShell over SSH is exactly this case: TERM is a
+     * plain "xterm" and COLORTERM is unset, so nothing advertises truecolor.
      */
-    protected function detectTruecolorSupport(): bool
+    protected function detectColorDepth(): int
     {
-        // ---------------------------------------------------------------------
-        // 1) Windows: VT100 = Truecolor (Windows Terminal, ConPTY, PowerShell 7)
-        // ---------------------------------------------------------------------
-        if (PHP_OS_FAMILY === 'Windows') {
-            // sapi_windows_vt100_support() is the most reliable indicator
-            if (
-                function_exists('sapi_windows_vt100_support') &&
-                    @sapi_windows_vt100_support(STDOUT)
-            ) {
-                return true;
-            }
+        // Explicit override for terminals that render colors correctly but do
+        // not advertise it (e.g. XShell with TERM=xterm): AZERA_COLOR_DEPTH=24.
+        $override = getenv('AZERA_COLOR_DEPTH');
+        if ($override !== false && is_numeric($override)) {
+            return (int) $override >= 24 ? 24 : ((int) $override >= 8 ? 8 : 4);
+        }
 
-            // Git Bash / MSYS2 / MinTTY -> Truecolor
-            $termProgram = getenv('TERM_PROGRAM') ?: '';
-            if (str_contains($termProgram, 'mintty')) {
-                return true;
-            }
-
-            // VS Code Terminal -> Truecolor
-            if ($termProgram === 'vscode') {
-                return true;
-            }
-
-            // Windows Terminal does not set TERM reliably, but Truecolor is always available
-            if (getenv('WT_SESSION')) {
-                return true;
-            }
-
-            // Classic console (conhost.exe) -> unreliable
-            // -> no Truecolor
-            return false;
+        // TERM=dumb: the terminal cannot render styling at all.
+        if (strtolower(getenv('TERM') ?: '') === 'dumb') {
+            return 4;
         }
 
         // ---------------------------------------------------------------------
-        // 2) Unix: COLORTERM is the strongest indicator
+        // 1) Explicit truecolor advertisements, valid on every platform
+        //    (XShell, Git Bash, VS Code, iTerm2, MobaXterm, WSL, tmux, …)
         // ---------------------------------------------------------------------
         $colorterm = strtolower(getenv('COLORTERM') ?: '');
         if ($colorterm === 'truecolor' || $colorterm === '24bit') {
-            return true;
+            return 24;
         }
 
-        // ---------------------------------------------------------------------
-        // 3) TERM-Hints (xterm-256color, screen-256color, tmux-256color)
-        // ---------------------------------------------------------------------
         $term = strtolower(getenv('TERM') ?: '');
-        if (
-            str_contains($term, 'truecolor') ||
-                str_contains($term, '24bit') ||
-                str_contains($term, '256color')
-        ) {
-            return true;
+        if (str_contains($term, 'truecolor') || str_contains($term, '24bit')) {
+            return 24;
         }
 
-        // ---------------------------------------------------------------------
-        // 4) SSH-Clients: PuTTY, XShell, MobaXterm, iTerm2, etc.
-        // ---------------------------------------------------------------------
-
-        // iTerm2 → Truecolor
-        if (getenv('TERM_PROGRAM') === 'iTerm.app') {
-            return true;
+        $termProgram = getenv('TERM_PROGRAM') ?: '';
+        if ($termProgram === 'iTerm.app' || $termProgram === 'vscode' || str_contains($termProgram, 'mintty')) {
+            return 24;
         }
 
-        // MobaXterm → Truecolor
-        if (getenv('MobaXterm')) {
-            return true;
-        }
-
-        // PuTTY -> no Truecolor
-        if (getenv('PUTTY')) {
-            return false;
+        if (getenv('WT_SESSION') || getenv('MobaXterm') || getenv('WSL_DISTRO_NAME')) {
+            return 24;
         }
 
         // XShell -> Truecolor only if TERM is set correctly
         if (getenv('XDG_SESSION_TYPE') === 'x11' && str_contains($term, '256color')) {
-            return true;
+            return 24;
         }
 
         // ---------------------------------------------------------------------
-        // 5) WSL: Truecolor always available
+        // 2) 256-color advertisements. A TERM that names the palette makes no
+        //    promise about truecolor, but its palette sequences are usable.
         // ---------------------------------------------------------------------
-        if (getenv('WSL_DISTRO_NAME')) {
-            return true;
+        if (str_contains($term, '256color')) {
+            return 8;
+        }
+
+        // PuTTY: 256 colors at best — it never advertises truecolor
+        if (getenv('PUTTY')) {
+            return 8;
         }
 
         // ---------------------------------------------------------------------
-        // 6) Fallback: If we have a TTY but no info -> assume 256color
+        // 3) Windows console: VT100 support is the only remaining truecolor hint
         // ---------------------------------------------------------------------
-        if (function_exists('stream_isatty') && stream_isatty(STDOUT)) {
-            return true; // 256color or better
+        if (PHP_OS_FAMILY === 'Windows') {
+            if (
+                function_exists('sapi_windows_vt100_support') &&
+                    @sapi_windows_vt100_support(STDOUT)
+            ) {
+                return 24;
+            }
+
+            // Classic console (conhost.exe) -> unreliable
+            return 4;
         }
 
         // ---------------------------------------------------------------------
-        // 7) No TTY -> no Truecolor
+        // 4) Anything else (plain "xterm", "screen", "vt100", …) is 16 colors
         // ---------------------------------------------------------------------
-        return false;
+        return 4;
     }
 
     // -------------------------------------------------------------------------
@@ -187,10 +179,30 @@ trait OutputRendering
         $this->useColors = $colors;
     }
 
+    /**
+     * Force the terminal's color depth, e.g. to test down-conversion or to
+     * correct a wrong auto-detection. Accepts 4 (16 colors), 8 (256 colors)
+     * or 24 (truecolor).
+     */
+    public function setColorDepth(int $depth): void
+    {
+        $this->colorDepth = $depth >= 24 ? 24 : ($depth >= 8 ? 8 : 4);
+    }
+
     /** Check whether ANSI color output is enabled. */
     public function hasColors(): bool
     {
         return $this->useColors;
+    }
+
+    /**
+     * Number of colors the current terminal can render: 24 (truecolor),
+     * 8 (256-color palette) or 4 (basic 16 colors). Useful for diagnostics
+     * in tasks such as `about`.
+     */
+    public function colorDepth(): int
+    {
+        return $this->colorDepth;
     }
 
     // -------------------------------------------------------------------------
@@ -248,7 +260,65 @@ trait OutputRendering
             $b = hexdec(substr($hex, 4, 2));
         }
 
+        if ($this->colorDepth < 24) {
+            return $this->paletteColor((int) $r, (int) $g, (int) $b, $code === 48);
+        }
+
         return "\033[{$code};2;{$r};{$g};{$b}m";
+    }
+
+    /**
+     * Map an RGB triple onto the 256- or 16-color palette of the terminal.
+     *
+     * Emitting a \033[38;2;R;G;Bm sequence to a terminal that only knows the
+     * 256-color palette is not merely lossy: the terminal reads the
+     * parameters as separate SGR codes — 2 becomes dim and a 44 among them
+     * becomes a blue background. Down-converting keeps the intended hue.
+     */
+    protected function paletteColor(int $r, int $g, int $b, bool $background): string
+    {
+        $r = max(0, min(255, $r));
+        $g = max(0, min(255, $g));
+        $b = max(0, min(255, $b));
+        $code = $background ? 48 : 38;
+
+        if ($this->colorDepth >= 8) {
+            // 6x6x6 color cube, plus the 24-step grey ramp on top of it.
+            $to6   = static fn(int $v): int => (int) round($v / 255 * 5);
+            $index = 16 + 36 * $to6($r) + 6 * $to6($g) + $to6($b);
+            $grey  = (int) round(($r + $g + $b) / 3);
+
+            if (abs($r - $g) < 12 && abs($g - $b) < 12) {
+                $index = 232 + intdiv(max(0, min(255, $grey - 8)), 10);
+                $index = min(255, $index);
+            }
+
+            return "\033[{$code};5;{$index}m";
+        }
+
+        // Basic 16 colors: nearest entry of the ANSI palette.
+        static $palette = [
+            [0, 0, 0], [128, 0, 0], [0, 128, 0], [128, 128, 0],
+            [0, 0, 128], [128, 0, 128], [0, 128, 128], [192, 192, 192],
+            [128, 128, 128], [255, 0, 0], [0, 255, 0], [255, 255, 0],
+            [0, 0, 255], [255, 0, 255], [0, 255, 255], [255, 255, 255],
+        ];
+
+        $best     = 0;
+        $bestDist = PHP_INT_MAX;
+        foreach ($palette as $i => [$pr, $pg, $pb]) {
+            $dist = ($r - $pr) ** 2 + ($g - $pg) ** 2 + ($b - $pb) ** 2;
+            if ($dist < $bestDist) {
+                $bestDist = $dist;
+                $best     = $i;
+            }
+        }
+
+        $sgr = $best < 8
+            ? ($background ? 40 : 30) + $best
+            : ($background ? 100 : 90) + $best - 8;
+
+        return "\033[{$sgr}m";
     }
 
     /**
@@ -265,12 +335,13 @@ trait OutputRendering
         }
         $open = '';
         foreach ($styles as $s) {
-            // Use named ANSI codes directly; only use color() for hex colors,
-            // and skip hex colors entirely when truecolor is not supported
-            // to avoid background-fill misrendering on limited terminals.
+            // Named ANSI codes are always safe. Hex/RGB styles are only worth
+            // emitting when the terminal has at least the 256-color palette to
+            // map them onto — otherwise the named style stays the fallback, which
+            // is exactly what the style lists in Console are written for.
             if (isset(self::ANSI[$s])) {
                 $open .= self::ANSI[$s];
-            } elseif ($this->hasTruecolor) {
+            } elseif ($this->colorDepth >= 8) {
                 $open .= $this->color($s);
             }
         }

@@ -272,7 +272,7 @@ Otherwise return the original string. Empty string is returned as-is.
 
 ---
 
-### enableColors() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L185)</small>
+### enableColors() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L177)</small>
 
 `public function enableColors(bool $colors): void`
 
@@ -291,7 +291,28 @@ Enable or disable ANSI color output explicitly.
 
 ---
 
-### hasColors() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L191)</small>
+### setColorDepth() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L187)</small>
+
+`public function setColorDepth(int $depth): void`
+
+Force the terminal's colour depth, e.g. to test down-conversion or to
+correct a wrong auto-detection. Accepts 4 (16 colours), 8 (256 colours)
+or 24 (truecolor).
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$depth` | int | - |  |
+
+**Return value**
+
+- Type: `void`
+
+
+---
+
+### hasColors() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L193)</small>
 
 `public function hasColors(): bool`
 
@@ -304,7 +325,22 @@ Check whether ANSI color output is enabled.
 
 ---
 
-### color() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L209)</small>
+### colorDepth() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L203)</small>
+
+`public function colorDepth(): int`
+
+Number of colours the current terminal can render: 24 (truecolor),
+8 (256-colour palette) or 4 (basic 16 colours). Useful for diagnostics
+in tasks such as `about`.
+
+**Return value**
+
+- Type: `int`
+
+
+---
+
+### color() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L221)</small>
 
 `public function color(string|int $r, int|null $g = null, int|null $b = null, bool $background = false): string`
 
@@ -327,7 +363,7 @@ Generate an ANSI escape code for a custom RGB color.
 
 ---
 
-### style() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L261)</small>
+### style() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L331)</small>
 
 `public function style(string $text, string ...$styles): string`
 
@@ -352,7 +388,7 @@ When color support is disabled, the text is returned unchanged.
 
 ---
 
-### write() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L285)</small>
+### write() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L356)</small>
 
 `public function write(string $text = ''): void`
 
@@ -371,7 +407,7 @@ Write text to stdout.
 
 ---
 
-### writeln() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L291)</small>
+### writeln() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L362)</small>
 
 `public function writeln(string $text = ''): void`
 
@@ -390,7 +426,7 @@ Write a line to stdout (newline appended).
 
 ---
 
-### stderr() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L297)</small>
+### stderr() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L368)</small>
 
 `public function stderr(string $text): void`
 
@@ -409,7 +445,7 @@ Write text to stderr.
 
 ---
 
-### stderrln() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L303)</small>
+### stderrln() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L374)</small>
 
 `public function stderrln(string $text): void`
 
@@ -428,7 +464,7 @@ Write a line to stderr (newline appended).
 
 ---
 
-### stdout() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L309)</small>
+### stdout() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L380)</small>
 
 `public function stdout(string $text): void`
 
@@ -447,7 +483,7 @@ Write text to stdout.
 
 ---
 
-### stdoutln() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L315)</small>
+### stdoutln() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L386)</small>
 
 `public function stdoutln(string $text): void`
 
@@ -466,7 +502,7 @@ Write a line to stdout (newline appended).
 
 ---
 
-### line() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L325)</small>
+### line() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L396)</small>
 
 `public function line(string $text): void`
 
@@ -485,7 +521,7 @@ Plain informational line.
 
 ---
 
-### info() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L333)</small>
+### info() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L404)</small>
 
 `public function info(string $text): void`
 
@@ -504,7 +540,7 @@ Write an informational message (cyan). Newline is appended automatically.
 
 ---
 
-### success() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L341)</small>
+### success() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L412)</small>
 
 `public function success(string $text): void`
 
@@ -523,7 +559,7 @@ Write a success message (green). Newline is appended automatically.
 
 ---
 
-### warn() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L349)</small>
+### warn() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L420)</small>
 
 `public function warn(string $text): void`
 
@@ -542,7 +578,7 @@ Write a warning message (yellow). Newline is appended automatically.
 
 ---
 
-### error() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L357)</small>
+### error() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L428)</small>
 
 `public function error(string $text): void`
 
@@ -561,7 +597,7 @@ Write an error message (white on red) to STDERR. Newline is appended automatical
 
 ---
 
-### muted() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L365)</small>
+### muted() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L436)</small>
 
 `public function muted(string $text): void`
 
@@ -580,7 +616,7 @@ Write a muted / dimmed message. Newline is appended automatically.
 
 ---
 
-### printTable() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L375)</small>
+### printTable() · <small>[🗎](../../src/Cli/Console/OutputRendering.php#L446)</small>
 
 `public function printTable(array $headers, array $rows): void`
 

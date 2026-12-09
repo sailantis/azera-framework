@@ -471,6 +471,28 @@ $console->style('Magenta text', 'bold', 'bmagenta', '#ff60ff');
 
 When color support is disabled, the text is returned unchanged.
 
+### Color Depth
+
+`Console` detects the terminal's color depth once per instance. The depth
+determines which escape sequences are used:
+
+| Depth | Terminal                          | Hex / RGB styles become                      |
+| ----- | --------------------------------- | ------------------------------------------- |
+| `24`  | `COLORTERM=truecolor`, iTerm2, …  | `\033[38;2;R;G;Bm`                          |
+| `8`   | `TERM=*256color`, PuTTY           | `\033[38;5;Nm` (color cube / gray ramp)    |
+| `4`   | plain `xterm`, `screen`, `vt100`  | the named style only                        |
+
+A limited-color terminal may interpret a truecolor sequence as separate SGR
+codes. For example, XShell over SSH with `TERM=xterm` and `COLORTERM` unset
+parses `\033[38;2;44;196;235m` as `38` (ignored), `2` (dim), and `44` (blue
+background). In a style list such as `['bcyan', '#2cc4eb']`, the named color
+provides a fallback on terminals below 256 colors.
+
+```php
+$console->colorDepth();       // 4, 8 or 24
+$console->setColorDepth(24);  // force a depth (e.g. in tests)
+```
+
 ```php
 public function importAction(string $file = ''): void
 {
