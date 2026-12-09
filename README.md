@@ -123,7 +123,7 @@ $ctx->router()->add('GET', '/hello/{name}', 'IndexController::helloAction');
 
 // The Kernel matches, dispatches, and answers 404 / 405 / uncaught exceptions.
 // The kernel returns a response object, which you then send to the client.
-$ctx->kernel()->handle($ctx->request())->send();
+$ctx->kernel()->handle()->send();
 ```
 
 `Router::match()` and `Dispatcher::dispatch()` remain public if you would rather
@@ -334,7 +334,7 @@ Composer installs a platform-specific proxy in `vendor/bin` (`vendor\bin\azera.b
 
 You do not need to create a `console.php` to run tasks; the Composer-installed `azera` command can run them directly. A custom `console.php` is optional if you want your own project entry point.
 
-**Optional `console.php`** — minimal custom entry point:
+**Optional `task.php`** — minimal custom entry point:
 
 ```php
 <?php
@@ -360,11 +360,11 @@ use Azera\Cli\Task;
  * Database maintenance utilities.
  *
  * Usage:
- *   php console.php database migrate [--direction=<up|down>]
+ *   database migrate [--direction=<up|down>]
  *
  * Examples:
- *   php console.php database migrate            # migrate up
- *   php console.php database migrate --direction=down
+ *   database migrate            # migrate up
+ *   database migrate --direction=down
  */
 class DatabaseTask extends Task
 {
@@ -381,9 +381,9 @@ class DatabaseTask extends Task
 **Run tasks** from the command line — options are separated from positional arguments automatically:
 
 ```bash
-php console.php database migrate latest --direction=down
-php console.php help               # overview with all tasks and actions
-php console.php help database      # detail page for one task
+php task.php database migrate latest --direction=down
+php task.php help               # overview with all tasks and actions
+php task.php help database      # detail page for one task
 ```
 
 **Using Built-in Tasks**
@@ -392,13 +392,13 @@ Azera includes a built-in `model` task that synchronizes PHP models with the dat
 
 ```bash
 # Preview differences between your models and the database
-php console.php model sync-all
+php task.php model sync-all
 
 # Apply changes (writes to files)
-php console.php model sync-all src/Models --apply --generate-accessors
+php task.php model sync-all src/Models --apply --generate-accessors
 
 # Scaffold a new model class
-php console.php model new Order
+php task.php model new Order
 ```
 
 `model sync-all` and `model new` auto-resolve the target directory from PSR-4 entries in `composer.json`. See [CLI Tasks](docs/08-CLI-TASKS.md) for all options.
@@ -420,7 +420,7 @@ your-project/
 │   ├── index.php        # Web entry point
 │   └── assets/
 ├── views/               # View templates
-├── console.php          # CLI entry point
+├── task.php             # CLI entry point
 ├── composer.json
 └── .gitignore
 ```
@@ -471,7 +471,7 @@ use Azera\AppContext;
 
 $ctx = AppContext::instance();
 
-(new \Azera\Core\Kernel($ctx))->handle($ctx->request())->send();
+$ctx->kernel()->handle()->send();
 ```
 
 `AppContext` provides both policies to every transport. Implement them as classes
@@ -546,8 +546,8 @@ $response = $dispatcher->dispatch($route);
 
 ```php
 $mgr = AppContext::instance()->dbManager();
-$mgr->set('write', new Database('mysql:host=master;dbname=app', 'user', 'pass'));
-$mgr->set('read', new Database('mysql:host=replica;dbname=app', 'user', 'pass'));
+$mgr->set('write', fn() => new Database('mysql:host=master;dbname=app', 'user', 'pass'));
+$mgr->set('read',  fn() => new Database('mysql:host=replica;dbname=app', 'user', 'pass'));
 
 // Models and queries automatically route reads to 'read' role, writes to
 // 'write' role. Falls back to default if a specific role is missing
