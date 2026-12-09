@@ -23,7 +23,7 @@ class PaymentService implements Advised
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Aop/Log.php#L24)</small>
+### __construct() · <small>[🗎](../../src/Aop/Log.php#L23)</small>
 
 `public function __construct(string $level = 'info', bool $logArgs = false): mixed`
 

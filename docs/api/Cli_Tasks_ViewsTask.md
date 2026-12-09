@@ -2,27 +2,24 @@
 
 **Full name:** [Azera\Cli\Tasks\ViewsTask](../../src/Cli/Tasks/ViewsTask.php)
 
-Warm the template cache before the first request, and inspect what it covers.
+Prepare the template cache and inspect which templates the loader finds.
 
 Usage:
   views:compile   Compile every template the view loader enumerates
   views:list      List every template the view loader enumerates
 
-A cold request pays for template compilation. Running views:compile during
-deployment moves that cost out of the request path, so the first request after
-a release finds a cache that is already current.
+Compile during deployment to move template compilation out of the first
+request after a release.
 
-The template list comes from the view engine's loader, not from a hand-written
-list, so partials that are only ever included are compiled as well. Compilation
-never renders, so a template that requires variables causes no problem.
+The view engine's loader supplies the template list, including partials used
+only by includes. Compilation does not render templates, so runtime variables
+are not required.
 
-Failures do not stop the run: every template is attempted, all failures are
-reported, and the exit code is 1 so a deploy script can abort. An existing cache
-file is never deleted, so a failed deploy can be rolled back by not promoting it.
+Compilation attempts every template and reports all failures. It exits with
+code 1 if any fail. Existing cache files remain available for rollback.
 
-Listing compiles nothing; it is the answer to "what would a compile cover?",
-for example after adding a view directory. It reads the loader, not the cache,
-so it takes no --path.
+Listing reports which templates compilation would cover without compiling
+them. It reads the loader, not the cache, so it does not accept --path.
 
 Options:
   --json             Machine-readable output, for CI
@@ -42,7 +39,7 @@ Examples:
 
 ## Public methods
 
-### compileAction() · <small>[🗎](../../src/Cli/Tasks/ViewsTask.php#L47)</small>
+### compileAction() · <small>[🗎](../../src/Cli/Tasks/ViewsTask.php#L45)</small>
 
 `public function compileAction(): void`
 
@@ -55,11 +52,11 @@ Compile every template the view loader enumerates.
 
 ---
 
-### listAction() · <small>[🗎](../../src/Cli/Tasks/ViewsTask.php#L94)</small>
+### listAction() · <small>[🗎](../../src/Cli/Tasks/ViewsTask.php#L84)</small>
 
 `public function listAction(): void`
 
-List every template the view loader enumerates, compiling nothing.
+List every template the view loader enumerates.
 
 **Return value**
 

@@ -148,7 +148,7 @@ Merge cookies from another jar into this one.
 
 ---
 
-### delete() · <small>[🗎](../../src/Http/Cookies.php#L136)</small>
+### delete() · <small>[🗎](../../src/Http/Cookies.php#L139)</small>
 
 `public function delete(string $name): void`
 
@@ -170,7 +170,7 @@ Works for a cookie that was never registered, and does not depend on
 
 ---
 
-### clear() · <small>[🗎](../../src/Http/Cookies.php#L153)</small>
+### clear() · <small>[🗎](../../src/Http/Cookies.php#L156)</small>
 
 `public function clear(): void`
 
@@ -190,7 +190,7 @@ this jar — so `clear()` only stops *emission*.
 
 ---
 
-### applyTo() · <small>[🗎](../../src/Http/Cookies.php#L169)</small>
+### applyTo() · <small>[🗎](../../src/Http/Cookies.php#L172)</small>
 
 `public function applyTo(Azera\Http\Response $response): Azera\Http\Response`
 
@@ -217,7 +217,7 @@ prefer `$response->cookies()` or `$response->addCookie()`.
 
 ---
 
-### pending() · <small>[🗎](../../src/Http/Cookies.php#L182)</small>
+### pending() · <small>[🗎](../../src/Http/Cookies.php#L185)</small>
 
 `public function pending(): array`
 

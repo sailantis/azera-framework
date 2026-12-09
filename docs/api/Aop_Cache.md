@@ -30,7 +30,7 @@ class UserService implements Advised
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Aop/Cache.php#L31)</small>
+### __construct() · <small>[🗎](../../src/Aop/Cache.php#L30)</small>
 
 `public function __construct(int|null $ttl = null, string|null $key = null): mixed`
 

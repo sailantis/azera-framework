@@ -62,6 +62,45 @@ $console->addTaskPath('/path/to/extra/tasks', registerAutoload: true);
 
 The built-in `Azera\Cli\Tasks` namespace (containing `ModelSyncTask`) is included by default. Discovery resolves paths from `composer.json` PSR-4 entries.
 
+### What counts as a task
+
+A file is registered only when all of the following hold:
+
+- it declares a `namespace` and its basename matches a class name;
+- the class extends `Azera\Cli\Task`;
+- the class is instantiable.
+
+This allows task files to define shared helpers. For example,
+`app/Tasks/BaseTask.php` may match the `*Task.php` suffix and extend `Task` while
+being declared `abstract`. Abstract classes, interfaces, and traits are skipped;
+only instantiable task classes are registered as commands.
+
+### Namespaces are the contract
+
+Discovery scans only registered namespaces—`App\Tasks` by default and any
+namespace passed to `addNamespace()`—and directories added with `addTaskPath()`.
+
+A scan of every `composer.json` PSR-4 root on each `process()` call can load
+`*Task.php` files outside registered task namespaces. Determining whether such
+a file declares a task requires loading it, which may execute its include-time
+code; these files are not registered unless their classes are available through
+the autoloader.
+
+Scanning PSR-4 roots is opt-in. When enabled, discovery uses `class_exists()`
+and the project's autoloader to locate classes. Matching files reachable
+through PSR-4 may therefore be loaded during discovery. Identifying task
+declarations without loading files would require parsing their source, which
+the discovery process does not do:
+
+```php
+// Enable when tasks live outside registered namespaces.
+// Prefer addNamespace() to register their namespace directly.
+$console->setScanPsr4Roots(true);
+```
+
+Prefer `addNamespace()` to identify the directory that contains tasks
+explicitly.
+
 If you want to remove these built-in/system tasks, you can clear the tasks before processing. Call `clearTasks()` on the `Console` instance to unregister all built-in/system tasks:
 
 ```php

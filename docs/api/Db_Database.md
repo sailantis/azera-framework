@@ -2,15 +2,15 @@
 
 **Full name:** [Azera\Db\Database](../../src/Db/Database.php)
 
-Class Database
+Manage a PDO connection and execute database operations.
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Db/Database.php#L86)</small>
+### __construct() · <small>[🗎](../../src/Db/Database.php#L85)</small>
 
 `public function __construct(string $dsn, string $user = '', string $pass = '', array $options = []): mixed`
 
-Create a new database connection using the provided DSN, credentials and options.
+Create a database connection with the given DSN, credentials, and options.
 
 **Parameters**
 
@@ -32,11 +32,11 @@ Create a new database connection using the provided DSN, credentials and options
 
 ---
 
-### connect() · <small>[🗎](../../src/Db/Database.php#L120)</small>
+### connect() · <small>[🗎](../../src/Db/Database.php#L119)</small>
 
 `public function connect(): mixed`
 
-Establish a new PDO connection using the current configuration
+Establish a PDO connection using the current configuration.
 
 **Return value**
 
@@ -49,14 +49,13 @@ Establish a new PDO connection using the current configuration
 
 ---
 
-### events() · <small>[🗎](../../src/Db/Database.php#L141)</small>
+### events() · <small>[🗎](../../src/Db/Database.php#L137)</small>
 
 `public function events(): Psr\EventDispatcher\EventDispatcherInterface`
 
-Resolve the event dispatcher from AppContext, cached on first call.
+Return the event dispatcher, resolving and caching it on first use.
 
-Returns a NullEventDispatcher when no real dispatcher is registered,
-so dispatch() is always safe and cheap (single no-op method call).
+A no-op dispatcher is used when none is registered.
 
 **Return value**
 
@@ -65,23 +64,23 @@ so dispatch() is always safe and cheap (single no-op method call).
 
 ---
 
-### setAutoReconnect() · <small>[🗎](../../src/Db/Database.php#L157)</small>
+### setAutoReconnect() · <small>[🗎](../../src/Db/Database.php#L154)</small>
 
 `public function setAutoReconnect(bool $enabled = true, int $maxAttempts = 0, float $retryDelay = 1, float $backoffMultiplier = 2, float $maxRetryDelay = 30, bool $jitter = true, callable|null $onReconnect = null): static`
 
-Configure automatic reconnection behavior with detailed options
+Configure automatic reconnection.
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `$enabled` | bool | `true` | Enable or disable auto-reconnect |
-| `$maxAttempts` | int | `0` | Maximum number of retry attempts (0 for unlimited) |
-| `$retryDelay` | float | `1` | Initial delay between retries in seconds |
-| `$backoffMultiplier` | float | `2` | Multiplier for exponential backoff |
-| `$maxRetryDelay` | float | `30` | Maximum delay between retries in seconds |
-| `$jitter` | bool | `true` | Whether to add random jitter to retry delays |
-| `$onReconnect` | callable\|null | `null` | Optional callback invoked on successful reconnect (receives attempt number and db instance) |
+| `$enabled` | bool | `true` | Whether reconnection is enabled |
+| `$maxAttempts` | int | `0` | Maximum attempts; 0 means unlimited |
+| `$retryDelay` | float | `1` | Initial delay in seconds |
+| `$backoffMultiplier` | float | `2` | Exponential backoff multiplier |
+| `$maxRetryDelay` | float | `30` | Maximum delay in seconds |
+| `$jitter` | bool | `true` | Whether retry delays include random jitter |
+| `$onReconnect` | callable\|null | `null` | Callback receiving the attempt number and this instance |
 
 **Return value**
 
@@ -90,11 +89,11 @@ Configure automatic reconnection behavior with detailed options
 
 ---
 
-### getAutoReconnect() · <small>[🗎](../../src/Db/Database.php#L182)</small>
+### getAutoReconnect() · <small>[🗎](../../src/Db/Database.php#L179)</small>
 
 `public function getAutoReconnect(): array|bool`
 
-Get auto-reconnect configuration
+Return the auto-reconnect configuration.
 
 **Return value**
 
@@ -107,7 +106,10 @@ Get auto-reconnect configuration
 
 `public function query(string $statement, array|null $params = null): PDOStatement|bool`
 
-Execute a SQL statement with optional parameters and return the resulting statement or success status.
+Execute SQL with optional parameters.
+
+Returns the PDO statement when the query has result columns, or true
+when it does not.
 
 **Parameters**
 
@@ -127,18 +129,38 @@ Execute a SQL statement with optional parameters and return the resulting statem
 
 ---
 
-### useStatementCache() · <small>[🗎](../../src/Db/Database.php#L248)</small>
+### useStatementCache() · <small>[🗎](../../src/Db/Database.php#L272)</small>
 
 `public function useStatementCache(bool $enabled = true, int $limit = 64): static`
 
 Enable or disable reuse of prepared statements between calls.
 
-Enable it where the win has been measured. On SQLite it is worth about 3.8 µs
-of a 12.5 µs query, because `PDO::query()` re-parses and re-plans the SQL text
-on every call (`sqlite3_prepare_v2`), while a reused statement only re-runs
-the compiled program. The correctness rule is independent of the driver: see
-{@see \Database::$idleStatements} for why taking a statement removes it from
-the pool, which is what keeps two live `ResultSet`s from sharing a cursor.
+This feature is experimental and disabled by default. Statement-level
+gains have been measured, but endpoint-level results are within benchmark
+noise. The statement pool is covered by tests, including the read paths
+used by `selectRow()` and `selectAll()`.
+
+Statement-level measurements (2026-12-08):
+
+```
+driver               prepare-each    prepared-once   win
+sqlite               36.80 µs        30.30 µs        +6.50 µs  (+18%)
+mysql, emulate on    53.20           52.00           +1.20 µs  (+2%)
+mysql, emulate off   98.00           45.50           +52.50 µs (+54%)
+pgsql                128.00          39.30           +88.70 µs (+69%)
+```
+
+Endpoint measurements:
+
+```
+GET /items       -19.2 µs   (noise; flips sign between runs)
+GET /items/1      +3.8 µs   (noise)
+GET /api/items    -0.6 µs   (noise)
+GET /items-qb/1  +13.1 µs   (noise)
+```
+
+Results vary by driver; the endpoint measurements are within noise.
+Measure against the target workload before enabling the cache.
 
 **Parameters**
 
@@ -154,11 +176,11 @@ the pool, which is what keeps two live `ResultSet`s from sharing a cursor.
 
 ---
 
-### usesStatementCache() · <small>[🗎](../../src/Db/Database.php#L262)</small>
+### usesStatementCache() · <small>[🗎](../../src/Db/Database.php#L286)</small>
 
 `public function usesStatementCache(): bool`
 
-Whether statements are reused between calls. See [`Database::useStatementCache()`](Db_Database.md#usestatementcache).
+Whether statement reuse is enabled.
 
 **Return value**
 
@@ -167,21 +189,16 @@ Whether statements are reused between calls. See [`Database::useStatementCache()
 
 ---
 
-### releaseStatement() · <small>[🗎](../../src/Db/Database.php#L302)</small>
+### releaseStatement() · <small>[🗎](../../src/Db/Database.php#L321)</small>
 
 `public function releaseStatement(string $statement, PDOStatement $stmt): void`
 
-Offer an exhausted statement back to the pool.
+Return an exhausted statement to the pool.
 
-Called through [`Database::releaseStatement()`](Db_Database.md#releasestatement), which a `ResultSet` reaches
-on `closeCursor()` and on destruction. A returned statement is always
-`closeCursor()`ed first: on SQLite in WAL mode an open cursor holds a read
-snapshot, and handing one back to the pool would keep that snapshot alive on
-the connection, blocking writers from other connections.
-
-Releasing is best-effort and idempotent - a slot that is already occupied keeps
-what it has rather than replacing it, so a double release cannot pin two
-statements in one slot and lose one of them.
+The cursor is closed before reuse; in SQLite WAL mode, an open cursor
+can retain a read snapshot and block writers. Releasing is best-effort:
+occupied slots are left unchanged, and statements that cannot be reset
+are discarded.
 
 **Parameters**
 
@@ -197,14 +214,14 @@ statements in one slot and lose one of them.
 
 ---
 
-### flushStatementCache() · <small>[🗎](../../src/Db/Database.php#L333)</small>
+### flushStatementCache() · <small>[🗎](../../src/Db/Database.php#L351)</small>
 
 `public function flushStatementCache(): void`
 
-Drop every pooled statement.
+Clear the statement pool.
 
-Called when the connection is replaced (see [`Database::connect()`](Db_Database.md#connect)), because
-statements prepared on the previous handle cannot be executed on the new one.
+Called when the connection is replaced because prepared statements
+belong to their original connection.
 
 **Return value**
 
@@ -213,15 +230,11 @@ statements prepared on the previous handle cannot be executed on the new one.
 
 ---
 
-### prepare() · <small>[🗎](../../src/Db/Database.php#L349)</small>
+### prepare() · <small>[🗎](../../src/Db/Database.php#L363)</small>
 
 `public function prepare(string $statement): Azera\Db\Statement`
 
-Prepare a SQL statement and return a Statement wrapper.
-
-Each call returns an independent Statement that owns its PDO
-statement, so any number of statements can be prepared and executed
-concurrently without clobbering a single shared slot.
+Prepare SQL and return a wrapper for the PDO statement.
 
 **Parameters**
 
@@ -240,7 +253,7 @@ concurrently without clobbering a single shared slot.
 
 ---
 
-### processPdoException() · <small>[🗎](../../src/Db/Database.php#L376)</small>
+### processPdoException() · <small>[🗎](../../src/Db/Database.php#L390)</small>
 
 `public function processPdoException(PDOException $exception, string $operation, string|null $sql = null, array|null $params = null): mixed`
 
@@ -249,9 +262,9 @@ concurrently without clobbering a single shared slot.
 | Name | Type | Default | Description |
 |---|---|---|---|
 | `$exception` | PDOException | - |  |
-| `$operation` | string | - | The database operation that failed. |
-| `$sql` | string\|null | `null` | The SQL statement that failed, if known. |
-| `$params` | array\|null | `null` | Bound parameters for the failed statement, if known. |
+| `$operation` | string | - | Failed database operation |
+| `$sql` | string\|null | `null` | Failed SQL statement, if known |
+| `$params` | array\|null | `null` | Bound parameters, if known |
 
 **Return value**
 
@@ -264,11 +277,16 @@ concurrently without clobbering a single shared slot.
 
 ---
 
-### selectRow() · <small>[🗎](../../src/Db/Database.php#L511)</small>
+### selectRow() · <small>[🗎](../../src/Db/Database.php#L528)</small>
 
-`public function selectRow(string $query, array|null $params = null, int $fetchMode = 0): array|bool`
+`public function selectRow(string $query, array|null $params = null, int $fetchMode = 0): mixed`
 
-Fetch a single row from the database as object, associative array, or numeric array depending on the specified fetch mode.
+Fetch one row using the specified PDO fetch mode.
+
+Throws when $query produces no result columns: a write statement has no
+row to fetch, and returning `true` for it made the failure show up later
+as a bogus row or a TypeError in the caller. Use [`Database::query()`](Db_Database.md#query)
+for writes.
 
 **Parameters**
 
@@ -280,16 +298,24 @@ Fetch a single row from the database as object, associative array, or numeric ar
 
 **Return value**
 
-- Type: `array`|`bool`
+- Type: `mixed`
+
+**Throws**
+
+- Exception  When the statement produces no result columns.
 
 
 ---
 
-### selectAll() · <small>[🗎](../../src/Db/Database.php#L526)</small>
+### selectAll() · <small>[🗎](../../src/Db/Database.php#L556)</small>
 
 `public function selectAll(string $query, array|null $params = null, int $fetchMode = 0): array`
 
-Fetch all rows from the database as an array of objects, associative arrays, or numeric arrays depending on the specified fetch mode.
+Fetch all rows using the specified PDO fetch mode.
+
+Throws when $query produces no result columns: a write statement has no
+rows to fetch, and returning `true` for it made `count()` on the result a
+TypeError. Use [`Database::query()`](Db_Database.md#query) for writes.
 
 **Parameters**
 
@@ -303,14 +329,18 @@ Fetch all rows from the database as an array of objects, associative arrays, or 
 
 - Type: `array`
 
+**Throws**
+
+- Exception  When the statement produces no result columns.
+
 
 ---
 
-### rowCount() · <small>[🗎](../../src/Db/Database.php#L538)</small>
+### rowCount() · <small>[🗎](../../src/Db/Database.php#L575)</small>
 
 `public function rowCount(): int`
 
-Return the number of rows affected by the last executed statement.
+Return the affected-row count for the last statement.
 
 **Return value**
 
@@ -320,14 +350,11 @@ Return the number of rows affected by the last executed statement.
 
 ---
 
-### getDefaultFetchMode() · <small>[🗎](../../src/Db/Database.php#L549)</small>
+### getDefaultFetchMode() · <small>[🗎](../../src/Db/Database.php#L583)</small>
 
 `public function getDefaultFetchMode(): int`
 
-Driver's default row fetch mode — the mode ResultSet uses when no
-explicit mode is given. The value is fixed by the constructor options,
-so it is resolved once and cached; getAttribute() is not re-read for
-every result set.
+Return the driver's default fetch mode, cached after the first lookup.
 
 **Return value**
 
@@ -336,12 +363,11 @@ every result set.
 
 ---
 
-### inTransaction() · <small>[🗎](../../src/Db/Database.php#L563)</small>
+### inTransaction() · <small>[🗎](../../src/Db/Database.php#L594)</small>
 
 `public function inTransaction(): bool`
 
-Whether a transaction is currently active on this connection
-(including nested savepoint levels).
+Whether a transaction or nested savepoint is active.
 
 **Return value**
 
@@ -350,7 +376,7 @@ Whether a transaction is currently active on this connection
 
 ---
 
-### lastInsertId() · <small>[🗎](../../src/Db/Database.php#L567)</small>
+### lastInsertId() · <small>[🗎](../../src/Db/Database.php#L598)</small>
 
 `public function lastInsertId(string|null $table = null, string|null $field = null): string|bool`
 
@@ -368,69 +394,70 @@ Whether a transaction is currently active on this connection
 
 ---
 
-### begin() · <small>[🗎](../../src/Db/Database.php#L603)</small>
+### begin() · <small>[🗎](../../src/Db/Database.php#L635)</small>
 
 `public function begin(bool $nesting = true): int|bool`
 
-Begin a new transaction, or create a savepoint if nested transactions are enabled and a transaction is already active.
+Begin a transaction or, when nested, create a savepoint.
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `$nesting` | bool | `true` | Whether to use savepoints for nested transactions (if supported by the driver). |
+| `$nesting` | bool | `true` | Whether to create a savepoint for a nested transaction |
 
 **Return value**
 
 - Type: `int`|`bool`
-- Description: True or the number of affected rows on success.
+- Description: Driver result, or false when nesting is disabled
 
 **Throws**
 
-- RuntimeException  If the transaction cannot be started.
+- RuntimeException  If the transaction cannot be started
 
 
 ---
 
-### commit() · <small>[🗎](../../src/Db/Database.php#L653)</small>
+### commit() · <small>[🗎](../../src/Db/Database.php#L685)</small>
 
 `public function commit(bool $nesting = true): int|bool`
 
-Commit the current transaction or release the current savepoint (for nested transactions).
+Commit the transaction or release the current savepoint.
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `$nesting` | bool | `true` | Whether to use savepoints for nested transactions (if supported by the driver). |
+| `$nesting` | bool | `true` | Whether nested transaction levels use savepoints |
 
 **Return value**
 
 - Type: `int`|`bool`
-- Description: True or the number of affected rows on success.
+- Description: Driver result, or false when nested handling is disabled
 
 **Throws**
 
-- RuntimeException  If there is no active transaction.
+- RuntimeException  If no transaction is active
 
 
 ---
 
-### rollback() · <small>[🗎](../../src/Db/Database.php#L709)</small>
+### rollback() · <small>[🗎](../../src/Db/Database.php#L741)</small>
 
 `public function rollback(bool $nesting = true): int|bool`
 
-Rollback the current transaction or to a savepoint if nesting is enabled and supported by the driver.
+Roll back the transaction or to the current savepoint.
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `$nesting` | bool | `true` | Whether to use savepoints for nested transactions (if supported by the driver) |
+| `$nesting` | bool | `true` | Whether nested transaction levels use savepoints |
 
 **Return value**
 
 - Type: `int`|`bool`
+- Description: Driver result, or false when nested handling is disabled
 
 **Throws**
 
@@ -439,11 +466,11 @@ Rollback the current transaction or to a savepoint if nesting is enabled and sup
 
 ---
 
-### quote() · <small>[🗎](../../src/Db/Database.php#L788)</small>
+### quote() · <small>[🗎](../../src/Db/Database.php#L815)</small>
 
 `public function quote(string|null $str): string|bool`
 
-Quote a string for use in a query.
+Quote a string value for SQL.
 
 **Parameters**
 
@@ -454,51 +481,51 @@ Quote a string for use in a query.
 **Return value**
 
 - Type: `string`|`bool`
+- Description: Quoted value, or false if PDO cannot quote it
 
 
 ---
 
-### quoteIdentifier() · <small>[🗎](../../src/Db/Database.php#L803)</small>
+### quoteIdentifier() · <small>[🗎](../../src/Db/Database.php#L832)</small>
 
 `public function quoteIdentifier(string|null ...$args): string`
 
-Quote one or more identifier parts (schema, table, column) using the driver-appropriate quote character.
+Quote and join identifier parts using the driver's quote character.
 
-Parts are joined with a dot separator. NULL parts are skipped. "*" is passed through unquoted.
+Null parts are skipped and `*` is left unquoted.
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `$args` | string\|null | - | Identifier parts to quote and join (e.g. schema, table, column). |
+| `$args` | string\|null | - | Identifier parts, such as schema, table, or column |
 
 **Return value**
 
 - Type: `string`
-- Description: Fully quoted identifier string.
+- Description: Quoted identifier
 
 
 ---
 
-### getInternalConnection() · <small>[🗎](../../src/Db/Database.php#L832)</small>
+### getInternalConnection() · <small>[🗎](../../src/Db/Database.php#L860)</small>
 
 `public function getInternalConnection(): PDO|null`
 
-Return the underlying PDO connection instance.
+Return the underlying PDO connection.
 
 **Return value**
 
 - Type: `PDO`|`null`
-- Description: The PDO instance, or null if not connected.
 
 
 ---
 
-### builder() · <small>[🗎](../../src/Db/Database.php#L841)</small>
+### builder() · <small>[🗎](../../src/Db/Database.php#L868)</small>
 
 `public function builder(): Azera\Db\Query`
 
-Create a new Query builder instance associated with this database connection.
+Create a query builder using this connection.
 
 **Return value**
 
@@ -507,14 +534,14 @@ Create a new Query builder instance associated with this database connection.
 
 ---
 
-### supportsReturning() · <small>[🗎](../../src/Db/Database.php#L854)</small>
+### supportsReturning() · <small>[🗎](../../src/Db/Database.php#L881)</small>
 
 `public function supportsReturning(): bool`
 
-Whether the connected server supports the RETURNING clause on INSERT/UPDATE/DELETE.
+Whether this server supports RETURNING on INSERT, UPDATE, and DELETE.
 
-PostgreSQL supports it natively. MySQL 8.0.27+, MariaDB 10.5.0+ and SQLite 3.35+
-also support it. Older servers must fall back to lastInsertId() for ID backfilling.
+Supported versions are PostgreSQL, MySQL 8.0.27+, MariaDB 10.5.0+, and
+SQLite 3.35+.
 
 **Return value**
 
@@ -523,16 +550,15 @@ also support it. Older servers must fall back to lastInsertId() for ID backfilli
 
 ---
 
-### getDriver() · <small>[🗎](../../src/Db/Database.php#L888)</small>
+### getDriver() · <small>[🗎](../../src/Db/Database.php#L913)</small>
 
 `public function getDriver(): string`
 
-Return the lowercase database driver name extracted from the DSN (e.g. "mysql", "pgsql", "sqlite").
+Return the lowercase driver name parsed from the DSN.
 
 **Return value**
 
 - Type: `string`
-- Description: Driver name.
 
 
 

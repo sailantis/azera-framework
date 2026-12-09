@@ -4,16 +4,13 @@
 
 Marker interface that opts a class into AOP proxy generation.
 
-The [`ProxyFactory`](Aop_ProxyFactory.md) uses it as a fast-path check: a class that
-does not implement it is instantiated directly, with no reflection beyond the
-`ReflectionClass` that DI needs anyway. That avoids scanning every method of every
-class for advice attributes.
-
-Implement it on any class that has methods with advice attributes:
+Implement this on any class that has methods carrying advice attributes
+([`Transactional`](Aop_Transactional.md), [`Cache`](Aop_Cache.md), [`Log`](Aop_Log.md), [`Retry`](Aop_Retry.md)). The
+[`ProxyFactory`](Aop_ProxyFactory.md) uses it as a fast-path check: a class that does NOT
+implement it is instantiated directly, with no reflection beyond the
+`ReflectionClass` that DI needs anyway.
 
 ```php
-use Azera\Aop\Advised;
-
 class BillingService implements Advised
 {
     #[Transactional]
@@ -24,10 +21,21 @@ class BillingService implements Advised
 }
 ```
 
-An interface rather than a class attribute because PHP does not inherit class
-attributes: a subclass of an advised class fell out of proxying unless the check
-walked the parent chain by hand. `is_a($class, Advised::class, true)` is inherited by
-construction. It replaced the `#[Advised]` attribute in 0.8.0.
+WHY AN INTERFACE AND NOT A CLASS ATTRIBUTE. A class attribute is not
+inherited by PHP, so a subclass of an advised class silently fell out of
+proxying unless the check walked the parent chain by hand — which it did, in two
+places, and which is exactly the kind of rule that holds until someone forgets
+it. `is_a($class, Advised::class, true)` answers the same question through the
+engine's own inheritance rules, in one call, and cannot be forgotten.
+
+WHY `is_a()` AND NOT `instanceof`. [`AppContext::build()`](AppContext.md#build) decides
+before an instance exists: it holds a class name and a `ReflectionClass`, and
+`instanceof` needs an object. `is_a($class, Advised::class, true)` is the
+class-string form of the same test.
+
+This replaced the `#[Advised]` class attribute. The attribute no longer exists;
+a class that still carries `#[Advised]` compiles fine and is simply not proxied,
+so an upgrade that misses one class fails at the point of use, not at boot.
 
 
 

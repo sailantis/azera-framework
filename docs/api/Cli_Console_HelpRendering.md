@@ -21,7 +21,7 @@ Built-in help task
 
 ---
 
-### helpTask() · <small>[🗎](../../src/Cli/Console/HelpRendering.php#L119)</small>
+### helpTask() · <small>[🗎](../../src/Cli/Console/HelpRendering.php#L121)</small>
 
 `public function helpTask(string $task): void`
 
@@ -40,7 +40,7 @@ Built-in help task for a specific task
 
 ---
 
-### terminalWidth() · <small>[🗎](../../src/Cli/Console/HelpRendering.php#L530)</small>
+### terminalWidth() · <small>[🗎](../../src/Cli/Console/HelpRendering.php#L532)</small>
 
 `public function terminalWidth(): int`
 
@@ -53,7 +53,7 @@ Return detected terminal width (columns). Falls back to 80.
 
 ---
 
-### wrapText() · <small>[🗎](../../src/Cli/Console/HelpRendering.php#L914)</small>
+### wrapText() · <small>[🗎](../../src/Cli/Console/HelpRendering.php#L916)</small>
 
 `public function wrapText(string $text, int $width): array`
 

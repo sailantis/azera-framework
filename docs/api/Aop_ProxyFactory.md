@@ -194,7 +194,7 @@ the header format or needing a class list.
 
 ---
 
-### getInterceptor() · <small>[🗎](../../src/Aop/ProxyFactory.php#L1011)</small>
+### getInterceptor() · <small>[🗎](../../src/Aop/ProxyFactory.php#L1016)</small>
 
 `public function getInterceptor(string $adviceClass): Azera\Aop\InterceptorInterface`
 

@@ -101,6 +101,44 @@ The new design uses one interceptor contract, chain implementation, and generate
 
 ## Breaking changes
 
+### `selectAll()` returns `array` and requires result columns
+
+Previously, `Database::selectAll()` was declared `array|bool` and returned
+`true` when a statement produced no result columns, as with a write statement.
+For example, `count($db->selectAll('DELETE ...'))` passed that value to the
+caller, where `count()` raised a `TypeError`.
+
+`selectAll()` now returns `array` and throws `Azera\Db\Exception` if a statement
+has no result columns. `selectRow()` applies the same check. Use `$db->query()`
+for write statements.
+
+Overrides and test doubles that declare `: array` remain compatible because
+`array` narrows the previous `array|bool` return type. Update code that checks
+for a `true` return value.
+
+### Task discovery no longer walks every PSR-4 root
+
+`Console::process()` used to scan every `composer.json` PSR-4 root for
+`*Task.php`. That found the same files a registered namespace already finds, and
+to learn whether a file declares a task it had to load it, running include-time
+code for unrelated files.
+
+Only registered namespaces (`App\Tasks` by default, plus `addNamespace()`) and
+`addTaskPath()` directories are scanned now. The opted-in walk registers only
+classes the autoloader already resolves, but it cannot stop that autoloader from
+loading a `*Task.php` that is not a task — so opt in only if your tasks live
+outside every declared namespace, and prefer `addNamespace()` instead:
+
+```php
+$console->setScanPsr4Roots(true);
+```
+
+### Abstract task classes are no longer registered
+
+A `*Task.php` file whose class is abstract (a shared `BaseTask`) used to be
+registered and then fatal on `new $class()`. Discovery now skips
+non-instantiable classes.
+
 ### `InterceptorInterface` signature
 
 ```php

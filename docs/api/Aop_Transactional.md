@@ -28,7 +28,7 @@ class BillingService implements Advised
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Aop/Transactional.php#L30)</small>
+### __construct() · <small>[🗎](../../src/Aop/Transactional.php#L29)</small>
 
 `public function __construct(string|null $connection = null): mixed`
 

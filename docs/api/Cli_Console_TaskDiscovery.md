@@ -7,7 +7,7 @@ filesystem scanning for task classes.
 
 ## Public methods
 
-### addNamespace() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L19)</small>
+### addNamespace() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L38)</small>
 
 `public function addNamespace(string $ns): void`
 
@@ -29,7 +29,7 @@ directly without any filesystem scan.
 
 ---
 
-### addTaskPath() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L31)</small>
+### addTaskPath() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L50)</small>
 
 `public function addTaskPath(string $path, bool $registerAutoload = false): void`
 
@@ -51,7 +51,7 @@ You can set $registerAutoload to true to automatically register a simple PSR-4 a
 
 ---
 
-### setComposerRoot() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L54)</small>
+### setComposerRoot() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L73)</small>
 
 `public function setComposerRoot(string|null $dir): void`
 
@@ -76,7 +76,51 @@ of the framework's.
 
 ---
 
-### autodiscover() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L60)</small>
+### setScanPsr4Roots() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L103)</small>
+
+`public function setScanPsr4Roots(bool $enabled = true): void`
+
+Also scan every PSR-4 root in composer.json during autodiscovery.
+
+Namespaces are the explicit contract: `App\Tasks` is registered by
+default and `self::addNamespace()` covers anything else. A
+whole-root walk finds the same files a registered namespace already
+finds, but casts a much wider net — it matches any `*Task.php` in any
+PSR-4 directory, including ones that are not tasks.
+
+Discovering whether a file declares a task requires loading it, so this
+walk runs include-time side effects for every matching file, and a
+syntactically valid but unrelated `*Task.php` will be executed without
+ever being registered. Enable it only for projects whose tasks live
+outside any declared namespace, and prefer `addNamespace()` instead.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$enabled` | bool | `true` | Whether `self::autodiscover()` walks all roots. |
+
+**Return value**
+
+- Type: `void`
+
+
+---
+
+### scansPsr4Roots() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L109)</small>
+
+`public function scansPsr4Roots(): bool`
+
+Whether autodiscovery walks every PSR-4 root, not just registered namespaces.
+
+**Return value**
+
+- Type: `bool`
+
+
+---
+
+### autodiscover() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L115)</small>
 
 `public function autodiscover(): void`
 
@@ -89,13 +133,14 @@ Autodiscover tasks in all registered namespaces and paths
 
 ---
 
-### readComposerPsr4() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L97)</small>
+### readComposerPsr4() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L158)</small>
 
 `public function readComposerPsr4(): array`
 
 Return the full PSR-4 map from the nearest composer.json.
 
-Result is cached for the lifetime of this Console instance.
+Result is cached for the lifetime of this Console instance and
+invalidated by `self::setComposerRoot()`.
 
 **Return value**
 
@@ -105,7 +150,7 @@ Result is cached for the lifetime of this Console instance.
 
 ---
 
-### findComposerRoot() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L129)</small>
+### findComposerRoot() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L189)</small>
 
 `public function findComposerRoot(): string|null`
 
@@ -120,7 +165,7 @@ Falls back to the current working directory.
 
 ---
 
-### resolvePsr4Path() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L168)</small>
+### resolvePsr4Path() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L234)</small>
 
 `public function resolvePsr4Path(string $namespace): string|null`
 
@@ -143,7 +188,7 @@ Example: "App\\Models" => "/project/src/Models"
 
 ---
 
-### scanDirectory() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L201)</small>
+### scanDirectory() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L267)</small>
 
 `public function scanDirectory(string $dir, string $suffix = '.php'): array`
 
@@ -164,7 +209,7 @@ name ends with $suffix (default ".php").
 
 ---
 
-### extractClassFromFile() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L224)</small>
+### extractClassFromFile() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L290)</small>
 
 `public function extractClassFromFile(string $file): string|null`
 
@@ -184,7 +229,7 @@ parsing its namespace declaration and the file's base name.
 
 ---
 
-### detectNamespace() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L241)</small>
+### detectNamespace() · <small>[🗎](../../src/Cli/Console/TaskDiscovery.php#L307)</small>
 
 `public function detectNamespace(string $dir): string`
 

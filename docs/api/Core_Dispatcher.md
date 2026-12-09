@@ -57,7 +57,111 @@ controller, or action middleware.
 
 ---
 
-### defineMiddlewareGroup() · <small>[🗎](../../src/Core/Dispatcher.php#L66)</small>
+### defineContextGroup() · <small>[🗎](../../src/Core/Dispatcher.php#L86)</small>
+
+`public function defineContextGroup(string $name, callable $activator): void`
+
+Define a named context group.
+
+The activator receives the [`AppContext`](AppContext.md) and runs at most once per
+request, before the controller is resolved, and only when the matched route
+requires it — a route requires one with `$router->context('name', ...)`.
+
+This is the ONLY place an activator is registered. The router records which
+groups a route needs as data; it deliberately holds no activator map, because
+a second registration point would be a second thing to forget, and the
+requirement has to be serialisable for [`Router::exportState()`](Core_Router.md#exportstate).
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$name` | string | - | Unique group name (e.g. "aop"). |
+| `$activator` | callable | - | Receives the context to wire. |
+
+**Return value**
+
+- Type: `void`
+
+
+---
+
+### activateContexts() · <small>[🗎](../../src/Core/Dispatcher.php#L100)</small>
+
+`public function activateContexts(array $names): void`
+
+Run the activators for a route's context list.
+
+Unknown names are skipped rather than thrown: a route table is data and may
+legitimately name a context the application stopped wiring. Failing here
+would turn a stale table into a 500 on every request that matched it.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$names` | array | - | Context group names required by the route. |
+
+**Return value**
+
+- Type: `void`
+
+
+---
+
+### activateAllContexts() · <small>[🗎](../../src/Core/Dispatcher.php#L145)</small>
+
+`public function activateAllContexts(): void`
+
+Run every declared activator.
+
+For a CLI task, which never matches a route and therefore has no single
+route to derive requirements from. [`Console`](Cli_Console.md) calls this before
+constructing a task unless `--context=...` narrowed the set.
+
+NOT for a resident worker. A worker's `Dispatcher` outlives its requests, so
+activating everything here would charge every subsequent request — including
+routes that asked for nothing — for wiring it never uses, which is the exact
+cost per-route contexts exist to remove. A worker needs no equivalent: the
+lazy path activates each group on the first request that requires it and then
+keeps it, which is the behaviour a long-lived process wants.
+
+Under php-fpm this is likewise never the right call.
+
+**Return value**
+
+- Type: `void`
+
+
+---
+
+### activeContexts() · <small>[🗎](../../src/Core/Dispatcher.php#L155)</small>
+
+`public function activeContexts(): array`
+
+The context groups currently active in this process.
+
+**Return value**
+
+- Type: `array`
+
+
+---
+
+### declaredContextGroups() · <small>[🗎](../../src/Core/Dispatcher.php#L165)</small>
+
+`public function declaredContextGroups(): array`
+
+The declared context groups: name => activator.
+
+**Return value**
+
+- Type: `array`
+
+
+---
+
+### defineMiddlewareGroup() · <small>[🗎](../../src/Core/Dispatcher.php#L180)</small>
 
 `public function defineMiddlewareGroup(string $name, array $middleware): void`
 
@@ -81,7 +185,7 @@ applied in the order they are listed on the route.
 
 ---
 
-### getBaseNamespace() · <small>[🗎](../../src/Core/Dispatcher.php#L117)</small>
+### getBaseNamespace() · <small>[🗎](../../src/Core/Dispatcher.php#L231)</small>
 
 `public function getBaseNamespace(): string`
 
@@ -95,7 +199,7 @@ Get the base namespace for controllers.
 
 ---
 
-### setBaseNamespace() · <small>[🗎](../../src/Core/Dispatcher.php#L128)</small>
+### setBaseNamespace() · <small>[🗎](../../src/Core/Dispatcher.php#L242)</small>
 
 `public function setBaseNamespace(string $baseNamespace): static`
 
@@ -114,7 +218,7 @@ Set the base namespace for controllers. This namespace will be prefixed to all c
 
 ---
 
-### getDefaultController() · <small>[🗎](../../src/Core/Dispatcher.php#L139)</small>
+### getDefaultController() · <small>[🗎](../../src/Core/Dispatcher.php#L253)</small>
 
 `public function getDefaultController(): string`
 
@@ -128,7 +232,7 @@ Get the default controller name used when a route doesn't provide one.
 
 ---
 
-### setDefaultController() · <small>[🗎](../../src/Core/Dispatcher.php#L150)</small>
+### setDefaultController() · <small>[🗎](../../src/Core/Dispatcher.php#L264)</small>
 
 `public function setDefaultController(string $defaultController): static`
 
@@ -151,7 +255,7 @@ Set the default controller name.
 
 ---
 
-### getDefaultAction() · <small>[🗎](../../src/Core/Dispatcher.php#L164)</small>
+### getDefaultAction() · <small>[🗎](../../src/Core/Dispatcher.php#L278)</small>
 
 `public function getDefaultAction(): string`
 
@@ -165,7 +269,7 @@ Get the default action name used when a route doesn't provide one.
 
 ---
 
-### setDefaultAction() · <small>[🗎](../../src/Core/Dispatcher.php#L175)</small>
+### setDefaultAction() · <small>[🗎](../../src/Core/Dispatcher.php#L289)</small>
 
 `public function setDefaultAction(string $defaultAction): static`
 
@@ -188,7 +292,7 @@ Set the default action name.
 
 ---
 
-### dispatch() · <small>[🗎](../../src/Core/Dispatcher.php#L192)</small>
+### dispatch() · <small>[🗎](../../src/Core/Dispatcher.php#L306)</small>
 
 `public function dispatch(array $routeInfo): Azera\Http\Response`
 

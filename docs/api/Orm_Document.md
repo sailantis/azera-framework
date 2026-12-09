@@ -2,41 +2,27 @@
 
 **Full name:** [Azera\Orm\Document](../../src/Orm/Document.php)
 
-Base class for MongoDB-backed objects (pairs with #[Entity(store: 'mongo')]).
+Base class for MongoDB-backed entities using #[Entity(store: 'mongo')].
 
-FACADE over the [`EntityManager`](Orm_EntityManager.md): the whole static surface —
-`find()`, `findOrFail()`, `findOne()`, `findAll()`,
-`create()`, `upsert()`, `firstOrCreate()`,
-`updateOrCreate()` — is shared with [`Model`](Orm_Model.md) via
-`Concerns\EntityFacade` and goes through the Store seam, so it behaves
-identically on documents and on SQL models. Writes delegate to the EM's
-pipeline (persist + flush): documents and SQL models run the SAME
-diff -> order -> transaction path and land in the SAME request-scoped heap.
-The #[Entity] attribute's `store` selects the registered store type
-(EntityManager::setStore()).
+The static facade methods are shared with [`Model`](Orm_Model.md) through
+`Concerns\EntityFacade` and use the registered store selected by the
+#[Entity] attribute. Writes use the [`EntityManager`](Orm_EntityManager.md) persist-and-flush
+pipeline and its request-scoped identity map.
 
-Deliberately NOT a [`Model`](Orm_Model.md) subclass: metadata PK resolution keys off
-`isSubclassOf(Model::class)` to apply the SQL `['id']` chain, so extending
-it would break the document `_id` convention. For the same reason the
-builder-based readers (`query()`, `with()`, `fresh()`, `exists()`,
-`count()`) are NOT available here — they compile SQL and would query the
-wrong database; use the EntityManager for anything the facade cannot
-express.
-
-The EM's heap-node diff is authoritative — hydrated documents are
-heap-tracked, so persist() schedules an UPDATE only when fields actually
-changed.
+Hydrated documents are tracked with a baseline snapshot, which the
+EntityManager uses to detect changes. `save()` infers the write operation
+from tracking and identity; use `insert()` or `update()` to choose explicitly.
 
 ## Public methods
 
-### store() · <small>[🗎](../../src/Orm/Document.php#L43)</small>
+### store() · <small>[🗎](../../src/Orm/Document.php#L29)</small>
 
 `public function store(): string`
 
-Which store type handles this document (the registry key
-EntityManager::setStore() maps to an instance). Mirrors the
-#[Entity(store: ...)] attribute; the attribute is the authority
-(it compiles into metadata).
+Return the configured store type, defaulting to `sql` when unset.
+
+The value comes from the #[Entity(store: ...)] metadata and is used as
+the key for the store registered with EntityManager::setStore().
 
 **Return value**
 
@@ -45,15 +31,57 @@ EntityManager::setStore() maps to an instance). Mirrors the
 
 ---
 
-### save() · <small>[🗎](../../src/Orm/Document.php#L54)</small>
+### insert() · <small>[🗎](../../src/Orm/Document.php#L42)</small>
+
+`public function insert(): bool`
+
+Insert this document, whether or not its key is set.
+
+Use this to explicitly insert a new document with a caller-assigned key.
+
+**Return value**
+
+- Type: `bool`
+- Description: True when the INSERT was executed
+
+**Throws**
+
+- LogicException  when the document is already tracked
+
+
+---
+
+### update() · <small>[🗎](../../src/Orm/Document.php#L68)</small>
+
+`public function update(): bool`
+
+Update this document by its key fields.
+
+A tracked document writes fields changed since its baseline snapshot.
+An untracked document with a complete key is adopted with an empty
+baseline, so every set non-key field is written.
+
+**Return value**
+
+- Type: `bool`
+- Description: True when an UPDATE was executed
+
+**Throws**
+
+- LogicException  when no key is declared or any key field is unset
+
+
+---
+
+### save() · <small>[🗎](../../src/Orm/Document.php#L105)</small>
 
 `public function save(): bool`
 
-Save via the EM: INSERT when untracked, diff-UPDATE when managed.
+Save the document through the EntityManager write pipeline.
 
-The EM's heap-node diff is authoritative (hydrated documents are
-heap-tracked with a baseline snapshot), so we schedule FIRST,
-check whether anything was actually queued, and only then flush.
+The EntityManager determines whether to insert or update based on
+tracking and identity, and uses the baseline snapshot to write only
+changed fields for a tracked document.
 
 **Return value**
 
@@ -62,16 +90,14 @@ check whether anything was actually queued, and only then flush.
 
 ---
 
-### delete() · <small>[🗎](../../src/Orm/Document.php#L73)</small>
+### delete() · <small>[🗎](../../src/Orm/Document.php#L123)</small>
 
 `public function delete(): bool`
 
-Delete this document through the [`EntityManager`](Orm_EntityManager.md) (remove + flush —
-one delete by the full key).
+Delete this document through the [`EntityManager`](Orm_EntityManager.md).
 
-The key check below is kept for its facade-specific message; the
-EntityManager enforces the same invariant (and adopts untracked
-instances), so this only needs to fail early with a clearer error.
+The key check provides a specific error message before the
+EntityManager processes the deletion.
 
 **Return value**
 
@@ -79,17 +105,20 @@ instances), so this only needs to fail early with a clearer error.
 
 **Throws**
 
-- RuntimeException  when any PK field is unset
+- RuntimeException  when no primary key is declared or a key field
+is unset
 
 
 ---
 
-### hasChanged() · <small>[🗎](../../src/Orm/Document.php#L108)</small>
+### hasChanged() · <small>[🗎](../../src/Orm/Document.php#L160)</small>
 
 `public function hasChanged(): bool`
 
-Whether any field differs from the heap baseline (untracked entity:
-true when any metadata column has a set value).
+Whether any field differs from the baseline snapshot.
+
+For an untracked document, returns true when any metadata field has a
+value.
 
 **Return value**
 
@@ -98,12 +127,13 @@ true when any metadata column has a set value).
 
 ---
 
-### changedData() · <small>[🗎](../../src/Orm/Document.php#L119)</small>
+### changedData() · <small>[🗎](../../src/Orm/Document.php#L172)</small>
 
 `public function changedData(): array`
 
-Field-name-keyed map of values that differ from the heap baseline
-(untracked entity: all set values).
+Return field values that differ from the baseline snapshot.
+
+For an untracked document, returns all set values.
 
 **Return value**
 
@@ -112,12 +142,13 @@ Field-name-keyed map of values that differ from the heap baseline
 
 ---
 
-### loadState() · <small>[🗎](../../src/Orm/Document.php#L128)</small>
+### loadState() · <small>[🗎](../../src/Orm/Document.php#L182)</small>
 
 `public function loadState(): static`
 
-Revert all properties to the values recorded in the heap node
-snapshot (the loadState() replacement). No-op for untracked entities.
+Restore properties from the baseline snapshot.
+
+This has no effect on an untracked document.
 
 **Return value**
 
@@ -126,14 +157,14 @@ snapshot (the loadState() replacement). No-op for untracked entities.
 
 ---
 
-### refresh() · <small>[🗎](../../src/Orm/Document.php#L139)</small>
+### refresh() · <small>[🗎](../../src/Orm/Document.php#L193)</small>
 
 `public function refresh(): static|null`
 
-Re-read this document's row from storage and refresh the instance
-IN PLACE (current values + synced snapshot). Returns $this, or NULL
-when the row is gone in storage (detached). Throws for untracked
-documents and documents with scheduled unflushed writes.
+Reload this document from storage and update the instance in place.
+
+Returns this instance, or null if the document no longer exists.
+Throws for untracked documents and documents with pending writes.
 
 **Return value**
 

@@ -2,7 +2,7 @@
 
 **Full name:** [Azera\Db\Query](../../src/Db/Query.php)
 
-Unified query builder for SELECT, INSERT, UPDATE, DELETE operations
+Build and execute SELECT, INSERT, UPDATE, and DELETE queries.
 
 **Example**
 
@@ -33,11 +33,11 @@ $count = Query::raw()->table('users')->where('active', 1)->count();
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Db/Query.php#L165)</small>
+### __construct() · <small>[🗎](../../src/Db/Query.php#L162)</small>
 
 `public function __construct(Azera\Db\Database|null $db = null): mixed`
 
-Constructor. Can optionally pass a Database connection to use for this query.
+Create a query, optionally using the given database connection.
 
 **Parameters**
 
@@ -52,11 +52,11 @@ Constructor. Can optionally pass a Database connection to use for this query.
 
 ---
 
-### new() · <small>[🗎](../../src/Db/Query.php#L175)</small>
+### new() · <small>[🗎](../../src/Db/Query.php#L170)</small>
 
 `public static function new(Azera\Db\Database|null $db = null): static`
 
-Factory method to create a new Query instance using the AppContext default resolver.
+Create a query using the default table resolver.
 
 **Parameters**
 
@@ -71,13 +71,11 @@ Factory method to create a new Query instance using the AppContext default resol
 
 ---
 
-### raw() · <small>[🗎](../../src/Db/Query.php#L187)</small>
+### raw() · <small>[🗎](../../src/Db/Query.php#L178)</small>
 
 `public static function raw(Azera\Db\Database|null $db = null): static`
 
-Factory method to create a new Query instance that treats table names as literal
-(no model/mapping resolution). Useful for raw queries, small scripts, or when
-you want to avoid coupling to model classes.
+Create a query that treats table names as literal and skips model mapping.
 
 **Parameters**
 
@@ -92,13 +90,11 @@ you want to avoid coupling to model classes.
 
 ---
 
-### modelFor() · <small>[🗎](../../src/Db/Query.php#L203)</small>
+### modelFor() · <small>[🗎](../../src/Db/Query.php#L192)</small>
 
 `public static function modelFor(string $modelClass, Azera\Db\Database|null $db = null): Azera\Db\Query`
 
-Factory method for a MODEL-backed query with an explicit connection —
-the test/CLI escape hatch for entities()/firstEntity() without a
-bootstrapped model stack. Production code uses Model::query().
+Create a model-backed query, optionally with an explicit connection.
 
 **Parameters**
 
@@ -114,12 +110,11 @@ bootstrapped model stack. Production code uses Model::query().
 
 ---
 
-### using() · <small>[🗎](../../src/Db/Query.php#L216)</small>
+### using() · <small>[🗎](../../src/Db/Query.php#L202)</small>
 
 `public function using(Azera\Db\Resolver\TableResolver $resolver): static`
 
-Set a custom table resolver for this query. This is the low-level
-escape hatch for custom resolver implementations.
+Set the table resolver for this query.
 
 **Parameters**
 
@@ -134,21 +129,19 @@ escape hatch for custom resolver implementations.
 
 ---
 
-### table() · <small>[🗎](../../src/Db/Query.php#L318)</small>
+### table() · <small>[🗎](../../src/Db/Query.php#L295)</small>
 
 `public function table(string $name, string|null $alias = null): static`
 
-Set the table for this query. The name is resolved via the current
-[`TableResolver`](Db_Resolver_TableResolver.md) to a concrete table source, schema, connection roles,
-and optional model class for hydration.
+Set the query table and resolve it through the current [`TableResolver`](Db_Resolver_TableResolver.md).
 
-The name may include an alias in `"table" AS "alias"` or `"table alias"` form.
+The name may include an alias as `"table" AS "alias"` or `"table alias"`.
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `$name` | string | - | Logical model/table name or model class name |
+| `$name` | string | - | Logical table or model name |
 | `$alias` | string\|null | `null` | Optional table alias |
 
 **Return value**
@@ -162,11 +155,14 @@ The name may include an alias in `"table" AS "alias"` or `"table alias"` form.
 
 ---
 
-### from() · <small>[🗎](../../src/Db/Query.php#L345)</small>
+### from() · <small>[🗎](../../src/Db/Query.php#L325)</small>
 
 `public function from(Azera\Db\Query|string $source, string|null $alias = null): static`
 
-Set the source for this query from a subquery or raw table expression. The subquery will be wrapped in parentheses and treated as a table. An optional alias can be provided for the subquery.
+Set the source to a subquery or table expression.
+
+Query sources are wrapped in parentheses; an optional alias may be
+supplied for a subquery.
 
 **Parameters**
 
@@ -186,15 +182,15 @@ Set the source for this query from a subquery or raw table expression. The subqu
 
 ---
 
-### columns() · <small>[🗎](../../src/Db/Query.php#L380)</small>
+### columns() · <small>[🗎](../../src/Db/Query.php#L360)</small>
 
 `public function columns(array|string|null $columns): static`
 
-Set columns for SELECT queries. Can be either a comma-separated string or an array of column names.
+Set the columns for a SELECT query.
 
-In model mode every column is validated against the model metadata so a
-request-derived expression cannot smuggle sub-selects or raw SQL into
-the column list. Arbitrary SQL expressions belong in [`Sql::raw()`](Db_Sql.md#raw).
+Accepts a comma-separated string or an array. In model mode, column
+names are checked against metadata; use [`Sql::raw()`](Db_Sql.md#raw) for
+expressions.
 
 **Parameters**
 
@@ -209,12 +205,11 @@ the column list. Arbitrary SQL expressions belong in [`Sql::raw()`](Db_Sql.md#ra
 
 ---
 
-### limit() · <small>[🗎](../../src/Db/Query.php#L432)</small>
+### limit() · <small>[🗎](../../src/Db/Query.php#L411)</small>
 
 `public function limit(int $limit, int|null $offset = null): static`
 
-Set the LIMIT and optional OFFSET for SELECT queries
-(or limit number of rows affected for UPDATE/DELETE)
+Set the row limit and optional offset.
 
 **Parameters**
 
@@ -230,11 +225,11 @@ Set the LIMIT and optional OFFSET for SELECT queries
 
 ---
 
-### offset() · <small>[🗎](../../src/Db/Query.php#L446)</small>
+### offset() · <small>[🗎](../../src/Db/Query.php#L425)</small>
 
 `public function offset(int $offset): static`
 
-Sets an OFFSET clause for SELECT queries
+Set the SELECT offset.
 
 **Parameters**
 
@@ -249,13 +244,12 @@ Sets an OFFSET clause for SELECT queries
 
 ---
 
-### values() · <small>[🗎](../../src/Db/Query.php#L460)</small>
+### values() · <small>[🗎](../../src/Db/Query.php#L438)</small>
 
 `public function values(object|array $values, bool $escape = true): static`
 
-Adds values for INSERT or UPDATE queries. Can be either:
-- An associative array of column => value pairs
-- An object with public properties
+Add values for an INSERT or UPDATE from an array or an object's
+public properties.
 
 **Parameters**
 
@@ -271,13 +265,11 @@ Adds values for INSERT or UPDATE queries. Can be either:
 
 ---
 
-### bulkValues() · <small>[🗎](../../src/Db/Query.php#L485)</small>
+### bulkValues() · <small>[🗎](../../src/Db/Query.php#L462)</small>
 
 `public function bulkValues(array $valuesList = [], bool $escape = true): static`
 
-Set multiple rows of values for bulk insert operations.
-
-Each item in the list should be an array of column => value pairs.
+Set rows for a bulk INSERT. Each row maps columns to values.
 
 **Parameters**
 
@@ -293,11 +285,11 @@ Each item in the list should be an array of column => value pairs.
 
 ---
 
-### hasValues() · <small>[🗎](../../src/Db/Query.php#L505)</small>
+### hasValues() · <small>[🗎](../../src/Db/Query.php#L482)</small>
 
 `public function hasValues(): bool`
 
-Check if any values have been set for this query
+Check whether the query has values.
 
 **Return value**
 
@@ -306,13 +298,11 @@ Check if any values have been set for this query
 
 ---
 
-### set() · <small>[🗎](../../src/Db/Query.php#L519)</small>
+### set() · <small>[🗎](../../src/Db/Query.php#L494)</small>
 
 `public function set(array|string $column, mixed $value = null, bool $escape = true): static`
 
-Set a value for INSERT or UPDATE queries. Can be either:
-- A single column name and value pair
-- An associative array of column => value pairs
+Set one or more values for an INSERT or UPDATE.
 
 **Parameters**
 
@@ -329,11 +319,11 @@ Set a value for INSERT or UPDATE queries. Can be either:
 
 ---
 
-### innerJoin() · <small>[🗎](../../src/Db/Query.php#L564)</small>
+### innerJoin() · <small>[🗎](../../src/Db/Query.php#L538)</small>
 
 `public function innerJoin(Azera\Db\Query|string $model, Azera\Db\Condition|string|null $alias = null, Azera\Db\Condition|string|null $conditions = null): static`
 
-Adds an INNER join to the query
+Add an INNER JOIN.
 
 **Parameters**
 
@@ -354,11 +344,11 @@ Adds an INNER join to the query
 
 ---
 
-### leftJoin() · <small>[🗎](../../src/Db/Query.php#L577)</small>
+### leftJoin() · <small>[🗎](../../src/Db/Query.php#L551)</small>
 
 `public function leftJoin(Azera\Db\Query|string $model, Azera\Db\Condition|string|null $alias = null, Azera\Db\Condition|string|null $conditions = null): static`
 
-Adds a LEFT join to the query
+Add a LEFT JOIN.
 
 **Parameters**
 
@@ -379,11 +369,11 @@ Adds a LEFT join to the query
 
 ---
 
-### rightJoin() · <small>[🗎](../../src/Db/Query.php#L590)</small>
+### rightJoin() · <small>[🗎](../../src/Db/Query.php#L564)</small>
 
 `public function rightJoin(Azera\Db\Query|string $model, Azera\Db\Condition|string|null $alias = null, Azera\Db\Condition|string|null $conditions = null): static`
 
-Adds a RIGHT join to the query
+Add a RIGHT JOIN.
 
 **Parameters**
 
@@ -404,11 +394,11 @@ Adds a RIGHT join to the query
 
 ---
 
-### crossJoin() · <small>[🗎](../../src/Db/Query.php#L603)</small>
+### crossJoin() · <small>[🗎](../../src/Db/Query.php#L577)</small>
 
 `public function crossJoin(Azera\Db\Query|string $model, Azera\Db\Condition|string|null $alias = null, Azera\Db\Condition|string|null $conditions = null): static`
 
-Adds a CROSS join to the query
+Add a CROSS JOIN.
 
 **Parameters**
 
@@ -429,11 +419,11 @@ Adds a CROSS join to the query
 
 ---
 
-### join() · <small>[🗎](../../src/Db/Query.php#L617)</small>
+### join() · <small>[🗎](../../src/Db/Query.php#L591)</small>
 
 `public function join(Azera\Db\Query|string $model, Azera\Db\Condition|string|null $alias = null, Azera\Db\Condition|string|null $conditions = null, string|null $type = null): static`
 
-Add a JOIN clause to the query
+Add a JOIN clause.
 
 **Parameters**
 
@@ -455,15 +445,14 @@ Add a JOIN clause to the query
 
 ---
 
-### orderBy() · <small>[🗎](../../src/Db/Query.php#L683)</small>
+### orderBy() · <small>[🗎](../../src/Db/Query.php#L654)</small>
 
 `public function orderBy(array|string $orderBy): static`
 
-Set ORDER BY clause
+Set the ORDER BY clause.
 
-In model mode each ordering term is validated against the metadata.
-`Sql` nodes are explicit, developer-authored expressions and pass
-through, so `orderBy([Sql::raw('RANDOM()')])` still works.
+Model-backed terms are checked against metadata. Use [`Sql::raw()`](Db_Sql.md#raw)
+for an explicit SQL expression.
 
 **Parameters**
 
@@ -478,11 +467,11 @@ through, so `orderBy([Sql::raw('RANDOM()')])` still works.
 
 ---
 
-### bind() · <small>[🗎](../../src/Db/Query.php#L707)</small>
+### bind() · <small>[🗎](../../src/Db/Query.php#L677)</small>
 
 `public function bind(object|array $bindParams): static`
 
-Bind parameters for prepared statements. Can be either an associative array or an object with properties as parameter names.
+Set named parameters for the prepared statement.
 
 **Parameters**
 
@@ -497,11 +486,11 @@ Bind parameters for prepared statements. Can be either an associative array or a
 
 ---
 
-### returnSql() · <small>[🗎](../../src/Db/Query.php#L721)</small>
+### returnSql() · <small>[🗎](../../src/Db/Query.php#L691)</small>
 
 `public function returnSql(bool $returnSql = true): static`
 
-Set whether to return the SQL string instead of executing the query
+Set whether to return SQL instead of executing the query.
 
 **Parameters**
 
@@ -516,11 +505,11 @@ Set whether to return the SQL string instead of executing the query
 
 ---
 
-### distinct() · <small>[🗎](../../src/Db/Query.php#L736)</small>
+### distinct() · <small>[🗎](../../src/Db/Query.php#L706)</small>
 
 `public function distinct(bool $distinct): static`
 
-Set DISTINCT modifier for SELECT queries
+Set whether SELECT uses DISTINCT.
 
 **Parameters**
 
@@ -535,11 +524,11 @@ Set DISTINCT modifier for SELECT queries
 
 ---
 
-### injectBeforeColumns() · <small>[🗎](../../src/Db/Query.php#L747)</small>
+### injectBeforeColumns() · <small>[🗎](../../src/Db/Query.php#L717)</small>
 
 `public function injectBeforeColumns(string $inject): static`
 
-Set a string to be injected before the column list in SELECT queries (e.g. for SQL_CALC_FOUND_ROWS in MySQL)
+Set SQL to insert before the SELECT column list.
 
 **Parameters**
 
@@ -554,14 +543,14 @@ Set a string to be injected before the column list in SELECT queries (e.g. for S
 
 ---
 
-### groupBy() · <small>[🗎](../../src/Db/Query.php#L762)</small>
+### groupBy() · <small>[🗎](../../src/Db/Query.php#L732)</small>
 
 `public function groupBy(array|string $groupBy): static`
 
-Set GROUP BY clause
+Set the GROUP BY clause.
 
-In model mode each grouping term is validated against the metadata so
-a request-derived expression cannot reach the compiled SQL.
+Model-backed fields are checked against metadata. Use [`Sql::raw()`](Db_Sql.md#raw)
+for an explicit SQL expression.
 
 **Parameters**
 
@@ -576,11 +565,11 @@ a request-derived expression cannot reach the compiled SQL.
 
 ---
 
-### forUpdate() · <small>[🗎](../../src/Db/Query.php#L786)</small>
+### forUpdate() · <small>[🗎](../../src/Db/Query.php#L756)</small>
 
 `public function forUpdate(bool $forUpdate): static`
 
-Sets a FOR UPDATE clause (MySQL/PostgreSQL) or FOR SHARE (PostgreSQL)
+Set whether to add a FOR UPDATE clause.
 
 **Parameters**
 
@@ -595,11 +584,11 @@ Sets a FOR UPDATE clause (MySQL/PostgreSQL) or FOR SHARE (PostgreSQL)
 
 ---
 
-### sharedLock() · <small>[🗎](../../src/Db/Query.php#L797)</small>
+### sharedLock() · <small>[🗎](../../src/Db/Query.php#L767)</small>
 
 `public function sharedLock(bool $sharedLock): static`
 
-Sets a LOCK IN SHARE MODE / FOR SHARE clause (MySQL/PostgreSQL)
+Set whether to add a shared-lock clause.
 
 **Parameters**
 
@@ -614,11 +603,11 @@ Sets a LOCK IN SHARE MODE / FOR SHARE clause (MySQL/PostgreSQL)
 
 ---
 
-### replace() · <small>[🗎](../../src/Db/Query.php#L812)</small>
+### replace() · <small>[🗎](../../src/Db/Query.php#L782)</small>
 
 `public function replace(bool $replace = true): static`
 
-Mark this as a REPLACE INTO operation (MySQL/SQLite)
+Set whether to use REPLACE INTO (MySQL or SQLite).
 
 **Parameters**
 
@@ -633,11 +622,11 @@ Mark this as a REPLACE INTO operation (MySQL/SQLite)
 
 ---
 
-### ignore() · <small>[🗎](../../src/Db/Query.php#L823)</small>
+### ignore() · <small>[🗎](../../src/Db/Query.php#L793)</small>
 
 `public function ignore(bool $ignore = true): static`
 
-Set IGNORE modifier for INSERT (MySQL/SQLite) or ON CONFLICT DO NOTHING (PostgreSQL)
+Set whether to ignore insert conflicts.
 
 **Parameters**
 
@@ -652,21 +641,17 @@ Set IGNORE modifier for INSERT (MySQL/SQLite) or ON CONFLICT DO NOTHING (Postgre
 
 ---
 
-### updateValues() · <small>[🗎](../../src/Db/Query.php#L846)</small>
+### updateValues() · <small>[🗎](../../src/Db/Query.php#L812)</small>
 
 `public function updateValues(array $updateValues, bool $escape = true): static`
 
-Set values for ON CONFLICT/ON DUPLICATE KEY UPDATE clause. Can be either:
-- List array -> EXCLUDED/VALUES mode
-- Assoc array -> explicit values
+Set assignments for the upsert conflict action.
 
-When omitted entirely, `compileInsert()` derives the SET clause
-from the INSERT columns ("col"=EXCLUDED."col" on sqlite/pgsql,
-col=VALUES(col) on mysql) with the conflict target excluded — the
-fast in-place-update shape. Passing the PK in explicit update values
-forces SQLite to compile the conflict action as an internal
-DELETE+INSERT (fsync-bound), so explicit PK assignments are the
-one thing to avoid.
+A list uses values from the attempted insert (`EXCLUDED` or `VALUES`);
+an associative array supplies explicit assignments. If omitted, the
+assignments are derived from the insert columns, excluding the conflict
+target. On SQLite, explicitly updating the primary key uses a
+delete-and-insert conflict path.
 
 **Parameters**
 
@@ -682,21 +667,20 @@ one thing to avoid.
 
 ---
 
-### conflict() · <small>[🗎](../../src/Db/Query.php#L882)</small>
+### conflict() · <small>[🗎](../../src/Db/Query.php#L845)</small>
 
 `public function conflict(array|string|null $target): static`
 
-Set the conflict target for the ON CONFLICT clause
-(PostgreSQL / SQLite): `ON CONFLICT ("a","b") [WHERE <predicate>]`.
+Set the column conflict target for PostgreSQL or SQLite.
 
-Takes an array of column names, or a comma-separated string of them
-(`'email, tenant_id'`).
+Accepts an array or a comma-separated string of column names. A
+partial-index predicate can be set with `conflictWhere()`.
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `$target` | array\|string\|null | - | column name, comma-separated<br>list, array of names, or a<br>prepared ConflictTarget |
+| `$target` | array\|string\|null | - | Column names |
 
 **Return value**
 
@@ -705,12 +689,11 @@ Takes an array of column names, or a comma-separated string of them
 
 ---
 
-### conflictConstraint() · <small>[🗎](../../src/Db/Query.php#L918)</small>
+### conflictConstraint() · <small>[🗎](../../src/Db/Query.php#L880)</small>
 
 `public function conflictConstraint(string|null $constraint): static`
 
-Set the conflict constraint for the ON CONFLICT clause
-(PostgreSQL / SQLite): `ON CONFLICT ON CONSTRAINT <constraint>`.
+Set the constraint name for PostgreSQL's ON CONFLICT clause.
 
 **Parameters**
 
@@ -725,12 +708,11 @@ Set the conflict constraint for the ON CONFLICT clause
 
 ---
 
-### conflictWhere() · <small>[🗎](../../src/Db/Query.php#L944)</small>
+### conflictWhere() · <small>[🗎](../../src/Db/Query.php#L905)</small>
 
 `public function conflictWhere(string $predicate): static`
 
-Set the partial-index predicate for the ON CONFLICT clause
-(PostgreSQL / SQLite): `ON CONFLICT ("a","b") WHERE <predicate>`.
+Set the partial-index predicate for the ON CONFLICT clause.
 
 **Parameters**
 
@@ -745,11 +727,13 @@ Set the partial-index predicate for the ON CONFLICT clause
 
 ---
 
-### returning() · <small>[🗎](../../src/Db/Query.php#L959)</small>
+### returning() · <small>[🗎](../../src/Db/Query.php#L922)</small>
 
 `public function returning(array|string|null $columns): static`
 
-Set columns to return from an INSERT/UPDATE/DELETE query. Supported by PostgreSQL (RETURNING) and MySQL (RETURNING with MySQL 8.0.27+)
+Set the columns returned by a write query.
+
+Support depends on the database driver.
 
 **Parameters**
 
@@ -768,14 +752,14 @@ Set columns to return from an INSERT/UPDATE/DELETE query. Supported by PostgreSQ
 
 ---
 
-### with() · <small>[🗎](../../src/Db/Query.php#L981)</small>
+### with() · <small>[🗎](../../src/Db/Query.php#L944)</small>
 
 `public function with(string $relation): static`
 
-Eager-load a relation. Relation names must be
-declared via Orm attributes on the model. BelongsTo/HasOne become
-LEFT JOINs at select() time (one SQL, alias-separated rows); HasMany
-stays a second query by parent IDs.
+Eager-load a relation declared by an ORM attribute.
+
+BelongsTo and HasOne relations use LEFT JOINs; HasMany relations are
+loaded in a second query by parent IDs.
 
 **Parameters**
 
@@ -790,11 +774,11 @@ stays a second query by parent IDs.
 
 ---
 
-### toSql() · <small>[🗎](../../src/Db/Query.php#L998)</small>
+### toSql() · <small>[🗎](../../src/Db/Query.php#L961)</small>
 
 `public function toSql(): string`
 
-Compile and return the SQL string for this query without executing it
+Compile and return the SQL without executing the query.
 
 **Return value**
 
@@ -807,11 +791,11 @@ Compile and return the SQL string for this query without executing it
 
 ---
 
-### select() · <small>[🗎](../../src/Db/Query.php#L1012)</small>
+### select() · <small>[🗎](../../src/Db/Query.php#L975)</small>
 
 `public function select(array|string|null $columns = null): Azera\Db\ResultSet|Azera\Orm\JoinedResultSet|string`
 
-Execute SELECT query and return ResultSet or return SQL string if returnSql is enabled
+Execute the SELECT query, or return its SQL when returnSql is enabled.
 
 **Parameters**
 
@@ -831,22 +815,14 @@ Execute SELECT query and return ResultSet or return SQL string if returnSql is e
 
 ---
 
-### entities() · <small>[🗎](../../src/Db/Query.php#L1124)</small>
+### entities() · <small>[🗎](../../src/Db/Query.php#L1070)</small>
 
 `public function entities(): array`
 
-ORM hydration terminal: execute the SELECT and hydrate raw rows into
-heap-tracked entities via the per-class FastHydrator plan.
+Execute the SELECT and hydrate rows into identity-mapped entities.
 
-This is the unified read path — the same builder that serves raw
-tables (Query::raw) and FETCH_CLASS ResultSets (select()) also serves
-identity-mapped entities here. All hydration runs on the request-
-scoped heap (AppContext::heap()), so the same row read twice in one
-request yields the SAME object and the EntityManager sees it MANAGED.
-
-Requires model mode (resolved modelClass); raw-table queries throw.
-Explicit columns() are honored: unknown names surface as SQL errors,
-while known-but-aliased columns hydrate what they provide.
+Requires a model-backed query. Explicit columns are honored; SQL
+errors are raised for unknown columns.
 
 **Return value**
 
@@ -859,13 +835,13 @@ while known-but-aliased columns hydrate what they provide.
 
 ---
 
-### firstEntity() · <small>[🗎](../../src/Db/Query.php#L1156)</small>
+### firstEntity() · <small>[🗎](../../src/Db/Query.php#L1102)</small>
 
 `public function firstEntity(): object|null`
 
-First matching row as a heap-tracked entity, or null. LIMIT 1,
-offset cleared — same semantics as the criteria terminals, zero
-extra terminal methods on the builder.
+Return the first matching entity, or null.
+
+Applies LIMIT 1 and clears the offset on the cloned query.
 
 **Return value**
 
@@ -878,19 +854,16 @@ extra terminal methods on the builder.
 
 ---
 
-### fresh() · <small>[🗎](../../src/Db/Query.php#L1181)</small>
+### fresh() · <small>[🗎](../../src/Db/Query.php#L1124)</small>
 
 `public function fresh(bool $fresh = true): static`
 
-Fresh-read mode for the ORM hydration terminals.
+Set whether hydration terminals refresh identity-map entries.
 
-The identity map's staleness escape: with fresh() enabled,
-entities()/firstEntity() re-read rows and refresh identity-map hits
-IN PLACE — the same objects, current values (no stale repeats, no
-duplicate instances). Scheduled (unflushed) entities keep their
-pending state until flush(). For PK reads prefer
-{@see \Azera\Orm\EntityManager::find($class, $id, fresh: true)} /
-Model::find($id, fresh: true); fresh() serves criteria reads.
+When enabled, entities() and firstEntity() refresh existing objects
+with current row data. Pending writes remain unchanged. For primary-key
+lookups, use {@see \Azera\Orm\EntityManager::find($class, $id, fresh: true)}
+or Model::find($id, fresh: true).
 
 **Parameters**
 
@@ -905,15 +878,14 @@ Model::find($id, fresh: true); fresh() serves criteria reads.
 
 ---
 
-### first() · <small>[🗎](../../src/Db/Query.php#L1283)</small>
+### first() · <small>[🗎](../../src/Db/Query.php#L1217)</small>
 
 `public function first(): Azera\Orm\Model|string|null`
 
-Execute SELECT query and return the first heap-tracked entity or null
-(or the SQL string when returnSql is enabled).
+Execute the SELECT and return its first entity, or null.
 
-Same hydration path as entities()/Model::find() — identity-mapped,
-metadata-mapped columns, bound parameters.
+Returns the SQL string instead when returnSql is enabled. Eager-loaded
+queries return the first root entity with its relations.
 
 **Return value**
 
@@ -927,11 +899,11 @@ metadata-mapped columns, bound parameters.
 
 ---
 
-### insert() · <small>[🗎](../../src/Db/Query.php#L1303)</small>
+### insert() · <small>[🗎](../../src/Db/Query.php#L1237)</small>
 
 `public function insert(array|null $data = null): Azera\Db\ResultSet|array|string|bool`
 
-Execute INSERT or UPSERT query or return SQL string if returnSql is enabled
+Execute an INSERT or UPSERT, or return the SQL when requested.
 
 **Parameters**
 
@@ -951,11 +923,11 @@ Execute INSERT or UPSERT query or return SQL string if returnSql is enabled
 
 ---
 
-### upsert() · <small>[🗎](../../src/Db/Query.php#L1314)</small>
+### upsert() · <small>[🗎](../../src/Db/Query.php#L1248)</small>
 
 `public function upsert(array|null $data = null): Azera\Db\ResultSet|array|string|bool`
 
-Execute UPSERT query (INSERT with ON CONFLICT/ON DUPLICATE KEY UPDATE) or return SQL string if returnSql is enabled
+Execute an UPSERT, or return the SQL when requested.
 
 **Parameters**
 
@@ -975,11 +947,11 @@ Execute UPSERT query (INSERT with ON CONFLICT/ON DUPLICATE KEY UPDATE) or return
 
 ---
 
-### update() · <small>[🗎](../../src/Db/Query.php#L1353)</small>
+### update() · <small>[🗎](../../src/Db/Query.php#L1287)</small>
 
 `public function update(array|null $data = null): Azera\Db\ResultSet|array|string|int`
 
-Execute UPDATE query or return SQL string if returnSql is enabled
+Execute an UPDATE, or return the SQL when requested.
 
 **Parameters**
 
@@ -999,11 +971,11 @@ Execute UPDATE query or return SQL string if returnSql is enabled
 
 ---
 
-### delete() · <small>[🗎](../../src/Db/Query.php#L1383)</small>
+### delete() · <small>[🗎](../../src/Db/Query.php#L1317)</small>
 
 `public function delete(): Azera\Db\ResultSet|array|string|int`
 
-Execute DELETE query
+Execute a DELETE.
 
 **Return value**
 
@@ -1017,11 +989,11 @@ Execute DELETE query
 
 ---
 
-### truncate() · <small>[🗎](../../src/Db/Query.php#L1408)</small>
+### truncate() · <small>[🗎](../../src/Db/Query.php#L1342)</small>
 
 `public function truncate(): string|int`
 
-Execute TRUNCATE query or return SQL string if returnSql is enabled
+Execute a TRUNCATE, or return the SQL when requested.
 
 **Return value**
 
@@ -1035,11 +1007,11 @@ Execute TRUNCATE query or return SQL string if returnSql is enabled
 
 ---
 
-### exists() · <small>[🗎](../../src/Db/Query.php#L1429)</small>
+### exists() · <small>[🗎](../../src/Db/Query.php#L1363)</small>
 
 `public function exists(): string|bool`
 
-Check if any rows exist matching the query
+Check whether any rows match the query.
 
 **Return value**
 
@@ -1052,11 +1024,11 @@ Check if any rows exist matching the query
 
 ---
 
-### count() · <small>[🗎](../../src/Db/Query.php#L1456)</small>
+### count() · <small>[🗎](../../src/Db/Query.php#L1390)</small>
 
 `public function count(): string|int`
 
-Count rows matching the query
+Count rows matching the query.
 
 **Return value**
 
@@ -1070,11 +1042,11 @@ Count rows matching the query
 
 ---
 
-### getBindings() · <small>[🗎](../../src/Db/Query.php#L2265)</small>
+### getBindings() · <small>[🗎](../../src/Db/Query.php#L2204)</small>
 
 `public function getBindings(): array`
 
-Get bind parameters
+Return bound and subquery parameters.
 
 **Return value**
 
@@ -1083,11 +1055,11 @@ Get bind parameters
 
 ---
 
-### paginate() · <small>[🗎](../../src/Db/Query.php#L2277)</small>
+### paginate() · <small>[🗎](../../src/Db/Query.php#L2216)</small>
 
 `public function paginate(int $page = 1, int $pageSize = 30, bool $reverse = false): Azera\Db\Paginator`
 
-Create a paginator for the current query
+Create a paginator for this query.
 
 **Parameters**
 
@@ -1104,11 +1076,11 @@ Create a paginator for the current query
 
 ---
 
-### getRowCount() · <small>[🗎](../../src/Db/Query.php#L2316)</small>
+### getRowCount() · <small>[🗎](../../src/Db/Query.php#L2256)</small>
 
 `public function getRowCount(): int`
 
-Return the number of affected rows for write operations or the number of rows in the result set for read operations
+Return the row count reported for the last statement.
 
 **Return value**
 

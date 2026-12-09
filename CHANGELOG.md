@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`Database::selectAll()` now returns `array`, and both read helpers require
+  result columns.** Previously, `selectAll()` returned `true` for a statement
+  with no result columns. For example, `count($db->selectAll('DELETE ...'))`
+  then raised a `TypeError` in the caller. `selectAll()` and `selectRow()` now
+  throw `Azera\Db\Exception` for such statements; use `query()` for writes.
+  The narrowed return type is covariant, so subclasses and test doubles that
+  already declare `: array` remain compatible.
+
+- **Task discovery scans registered namespaces by default.** Previously,
+  `autodiscover()` scanned every `composer.json` PSR-4 root on each
+  `process()` call. Determining whether a matching `*Task.php` file declares a
+  task requires loading it, which can run its include-time code. Scanning PSR-4
+  roots is now opt-in via `Console::setScanPsr4Roots(true)`. In this mode,
+  discovery checks classes through the project autoloader, which may load
+  matching files. Use `addNamespace()` to register task namespaces explicitly,
+  including those outside `App\Tasks`.
+
+### Fixed
+
+- **Abstract task classes are skipped during discovery.** For example,
+  `app/Tasks/BaseTask.php` may match the `*Task.php` suffix and extend `Task`
+  while remaining abstract. Discovery now registers only instantiable classes.
+
+- **Composer root and PSR-4 caches are scoped to each `Console` instance.**
+  They were previously stored in method-level static variables shared by all
+  instances in the process. As a result, calling `setComposerRoot()` on a
+  second console did not update the root used for scanning. The method now
+  invalidates both caches when the root changes.
+
 ## [0.8.0-rc.2] - 2026-12-08
 
 Second release candidate for 0.8.0; it supersedes 0.8.0-rc.1 and includes

@@ -12,7 +12,7 @@ and method-bucketed candidate lists are inspired by Phalcon's MVC router:
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Core/Router.php#L114)</small>
+### __construct() · <small>[🗎](../../src/Core/Router.php#L127)</small>
 
 `public function __construct(): mixed`
 
@@ -25,7 +25,7 @@ Create a new Router instance.
 
 ---
 
-### type() · <small>[🗎](../../src/Core/Router.php#L140)</small>
+### type() · <small>[🗎](../../src/Core/Router.php#L153)</small>
 
 `public function type(string $name, callable $validator): static`
 
@@ -55,7 +55,7 @@ $router->add('GET', '/blog/{slug:slug}', 'Blog::view');
 
 ---
 
-### autoOptions() · <small>[🗎](../../src/Core/Router.php#L176)</small>
+### autoOptions() · <small>[🗎](../../src/Core/Router.php#L189)</small>
 
 `public function autoOptions(bool $enabled = true): static`
 
@@ -81,7 +81,7 @@ CORS headers.
 
 ---
 
-### add() · <small>[🗎](../../src/Core/Router.php#L190)</small>
+### add() · <small>[🗎](../../src/Core/Router.php#L203)</small>
 
 `public function add(array|string|null $method, string $pattern, array|string|null $handler = null): static`
 
@@ -103,7 +103,7 @@ Add a new route to the router. The route can be defined for specific HTTP method
 
 ---
 
-### get() · <small>[🗎](../../src/Core/Router.php#L309)</small>
+### get() · <small>[🗎](../../src/Core/Router.php#L322)</small>
 
 `public function get(string $pattern, array|string|null $handler = null): static`
 
@@ -124,7 +124,7 @@ Convenience method to add a GET route.
 
 ---
 
-### post() · <small>[🗎](../../src/Core/Router.php#L321)</small>
+### post() · <small>[🗎](../../src/Core/Router.php#L334)</small>
 
 `public function post(string $pattern, array|string|null $handler = null): static`
 
@@ -145,7 +145,7 @@ Convenience method to add a POST route.
 
 ---
 
-### put() · <small>[🗎](../../src/Core/Router.php#L333)</small>
+### put() · <small>[🗎](../../src/Core/Router.php#L346)</small>
 
 `public function put(string $pattern, array|string|null $handler = null): static`
 
@@ -166,7 +166,7 @@ Convenience method to add a PUT route.
 
 ---
 
-### delete() · <small>[🗎](../../src/Core/Router.php#L345)</small>
+### delete() · <small>[🗎](../../src/Core/Router.php#L358)</small>
 
 `public function delete(string $pattern, array|string|null $handler = null): static`
 
@@ -187,7 +187,7 @@ Convenience method to add a DELETE route.
 
 ---
 
-### patch() · <small>[🗎](../../src/Core/Router.php#L357)</small>
+### patch() · <small>[🗎](../../src/Core/Router.php#L370)</small>
 
 `public function patch(string $pattern, array|string|null $handler = null): static`
 
@@ -208,7 +208,7 @@ Convenience method to add a PATCH route.
 
 ---
 
-### setName() · <small>[🗎](../../src/Core/Router.php#L369)</small>
+### setName() · <small>[🗎](../../src/Core/Router.php#L382)</small>
 
 `public function setName(string $name): static`
 
@@ -232,7 +232,7 @@ Assign a name to the most recently added route. This allows you to generate URLs
 
 ---
 
-### hasNamedRoute() · <small>[🗎](../../src/Core/Router.php#L390)</small>
+### hasNamedRoute() · <small>[🗎](../../src/Core/Router.php#L403)</small>
 
 `public function hasNamedRoute(string $name): bool`
 
@@ -252,7 +252,7 @@ Check if a named route exists.
 
 ---
 
-### urlFor() · <small>[🗎](../../src/Core/Router.php#L406)</small>
+### urlFor() · <small>[🗎](../../src/Core/Router.php#L419)</small>
 
 `public function urlFor(string $name, array $params = [], array $query = []): string`
 
@@ -278,7 +278,7 @@ Generate a URL for a named route, substituting parameters as needed.
 
 ---
 
-### allRoutes() · <small>[🗎](../../src/Core/Router.php#L435)</small>
+### allRoutes() · <small>[🗎](../../src/Core/Router.php#L448)</small>
 
 `public function allRoutes(): array`
 
@@ -298,7 +298,7 @@ Each entry is an associative array with keys:
 
 ---
 
-### prefix() · <small>[🗎](../../src/Core/Router.php#L597)</small>
+### prefix() · <small>[🗎](../../src/Core/Router.php#L612)</small>
 
 `public function prefix(string $prefix, callable|null $callback = null): static`
 
@@ -326,7 +326,7 @@ $router->add('GET', '/dashboard', 'Admin::dashboard');
 
 ---
 
-### middleware() · <small>[🗎](../../src/Core/Router.php#L631)</small>
+### middleware() · <small>[🗎](../../src/Core/Router.php#L646)</small>
 
 `public function middleware(array|string $name, callable|null $callback = null): static`
 
@@ -354,7 +354,7 @@ $router->add('GET', '/admin/dashboard', 'Admin::dashboard');
 
 ---
 
-### namespace() · <small>[🗎](../../src/Core/Router.php#L667)</small>
+### namespace() · <small>[🗎](../../src/Core/Router.php#L682)</small>
 
 `public function namespace(string $namespace, callable|null $callback = null): static`
 
@@ -382,7 +382,51 @@ $router->add('GET', '/dashboard', 'Dashboard::view');
 
 ---
 
-### controller() · <small>[🗎](../../src/Core/Router.php#L709)</small>
+### context() · <small>[🗎](../../src/Core/Router.php#L737)</small>
+
+`public function context(array|string $name, callable|null $callback = null): static`
+
+Require a context group for every route defined within the callback.
+
+Mirrors `self::middleware()`: with a callback the requirement is scoped
+to it and the previous stack is restored afterwards; without one it stays on
+the active stack for subsequent routes.
+
+This records a NAME on the route and nothing else. The activator itself lives
+on the dispatcher ([`Dispatcher::defineContextGroup()`](Core_Dispatcher.md#definecontextgroup)), which
+is the only object that runs it, because it is the only object that runs after
+`match()` — by which point the matched route, and therefore its requirements,
+are known. The router deliberately holds no activator map: a second copy here
+would be a second thing to register and a second thing to forget, and the
+requirement has to be plain data anyway to survive `self::exportState()`.
+
+A name with no matching dispatcher group is skipped at dispatch rather than
+thrown: a route table is data and may name a group an application stopped
+wiring, and a stale table must not become a 500 on every request.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$name` | array\|string | - |  |
+| `$callback` | callable\|null | `null` |  |
+
+**Return value**
+
+- Type: `static`
+
+**Example**
+
+```php
+$router->context('aop', function ($r) {
+    $r->get('/features/aop-tx', '::aopAction');
+});
+```
+
+
+---
+
+### controller() · <small>[🗎](../../src/Core/Router.php#L768)</small>
 
 `public function controller(string $controller, callable|null $callback = null): static`
 
@@ -410,7 +454,7 @@ $router->add('GET', '/dashboard', '::view');
 
 ---
 
-### match() · <small>[🗎](../../src/Core/Router.php#L1088)</small>
+### match() · <small>[🗎](../../src/Core/Router.php#L1156)</small>
 
 `public function match(string $uri, string $method = 'GET'): array|null`
 
@@ -438,7 +482,7 @@ the relative order of the two kinds is preserved exactly.
 
 ---
 
-### getAllowedMethods() · <small>[🗎](../../src/Core/Router.php#L1670)</small>
+### getAllowedMethods() · <small>[🗎](../../src/Core/Router.php#L1746)</small>
 
 `public function getAllowedMethods(string $uri): array`
 
@@ -461,7 +505,7 @@ per method. It also cannot recurse: `self::match()` calls this only for
 
 ---
 
-### allowedMethods() · <small>[🗎](../../src/Core/Router.php#L1690)</small>
+### allowedMethods() · <small>[🗎](../../src/Core/Router.php#L1766)</small>
 
 `public function allowedMethods(string $uri): array|null`
 
@@ -488,7 +532,7 @@ about 0.15 µs, and the per-method walk only runs for a path that exists.
 
 ---
 
-### exportState() · <small>[🗎](../../src/Core/Router.php#L2084)</small>
+### exportState() · <small>[🗎](../../src/Core/Router.php#L2160)</small>
 
 `public function exportState(): array`
 
@@ -508,7 +552,7 @@ them). `resolvedOverrides` is derived from handlers and is not persisted.
 
 ---
 
-### restoreState() · <small>[🗎](../../src/Core/Router.php#L2116)</small>
+### restoreState() · <small>[🗎](../../src/Core/Router.php#L2193)</small>
 
 `public function restoreState(array $state): static`
 
@@ -537,7 +581,7 @@ every benchmark entry point do.
 
 ---
 
-### customTypes() · <small>[🗎](../../src/Core/Router.php#L2166)</small>
+### customTypes() · <small>[🗎](../../src/Core/Router.php#L2287)</small>
 
 `public function customTypes(): array`
 
@@ -557,7 +601,7 @@ visible where it matters.
 
 ---
 
-### setCachePath() · <small>[🗎](../../src/Core/Router.php#L2229)</small>
+### setCachePath() · <small>[🗎](../../src/Core/Router.php#L2356)</small>
 
 `public function setCachePath(string|null $path): static`
 
@@ -579,7 +623,7 @@ derived default path; use `self::disableCache()` to opt out.
 
 ---
 
-### disableCache() · <small>[🗎](../../src/Core/Router.php#L2262)</small>
+### disableCache() · <small>[🗎](../../src/Core/Router.php#L2389)</small>
 
 `public function disableCache(): static`
 
@@ -596,7 +640,7 @@ uncached benchmarks when bootstrap always declares `cached()` units.
 
 ---
 
-### cachePath() · <small>[🗎](../../src/Core/Router.php#L2305)</small>
+### cachePath() · <small>[🗎](../../src/Core/Router.php#L2432)</small>
 
 `public function cachePath(): string|null`
 
@@ -615,7 +659,7 @@ The derived path is available only after route units are declared.
 
 ---
 
-### resolvedCachePath() · <small>[🗎](../../src/Core/Router.php#L2341)</small>
+### resolvedCachePath() · <small>[🗎](../../src/Core/Router.php#L2468)</small>
 
 `public function resolvedCachePath(): string|null`
 
@@ -631,7 +675,7 @@ cache a name that the application has not actually opted into.
 
 ---
 
-### setRevalidateFreq() · <small>[🗎](../../src/Core/Router.php#L2356)</small>
+### setRevalidateFreq() · <small>[🗎](../../src/Core/Router.php#L2483)</small>
 
 `public function setRevalidateFreq(int $seconds): static`
 
@@ -655,7 +699,7 @@ are never reused, so the next rebuild checks the current files.
 
 ---
 
-### getRevalidateFreq() · <small>[🗎](../../src/Core/Router.php#L2368)</small>
+### getRevalidateFreq() · <small>[🗎](../../src/Core/Router.php#L2495)</small>
 
 `public function getRevalidateFreq(): int`
 
@@ -668,7 +712,7 @@ How many seconds a positive freshness verdict is reused for.
 
 ---
 
-### cached() · <small>[🗎](../../src/Core/Router.php#L2392)</small>
+### cached() · <small>[🗎](../../src/Core/Router.php#L2519)</small>
 
 `public function cached(array|string $files, callable $build): static`
 
@@ -701,7 +745,7 @@ disabled, callbacks run immediately. Declaring a block enables caching;
 
 ---
 
-### cachedSources() · <small>[🗎](../../src/Core/Router.php#L2462)</small>
+### cachedSources() · <small>[🗎](../../src/Core/Router.php#L2591)</small>
 
 `public function cachedSources(): array`
 
@@ -714,7 +758,7 @@ The declared source files of every unit, deduplicated, in declaration order.
 
 ---
 
-### warnOnWriteFailure() · <small>[🗎](../../src/Core/Router.php#L2781)</small>
+### warnOnWriteFailure() · <small>[🗎](../../src/Core/Router.php#L2936)</small>
 
 `public function warnOnWriteFailure(bool $on = true): static`
 
@@ -736,7 +780,7 @@ legitimate configuration, and the only cost is rebuilding per request.
 
 ---
 
-### compileCache() · <small>[🗎](../../src/Core/Router.php#L2940)</small>
+### compileCache() · <small>[🗎](../../src/Core/Router.php#L3114)</small>
 
 `public function compileCache(): int`
 
@@ -753,7 +797,7 @@ the first router read creates a missing table.
 
 ---
 
-### clearCache() · <small>[🗎](../../src/Core/Router.php#L2966)</small>
+### clearCache() · <small>[🗎](../../src/Core/Router.php#L3140)</small>
 
 `public function clearCache(): bool`
 
@@ -767,7 +811,7 @@ Delete the compiled table.
 
 ---
 
-### cacheStatus() · <small>[🗎](../../src/Core/Router.php#L2990)</small>
+### cacheStatus() · <small>[🗎](../../src/Core/Router.php#L3164)</small>
 
 `public function cacheStatus(): array`
 

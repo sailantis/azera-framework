@@ -670,6 +670,32 @@ $sql = User::query()
     ->select();
 ```
 
+## Raw Reads: `selectRow()` and `selectAll()`
+
+For raw SQL, `Database` provides two low-level read helpers.
+
+```php
+$db = AppContext::instance()->dbManager()->get('read');
+
+$user  = $db->selectRow('SELECT * FROM users WHERE id = ?', [1], PDO::FETCH_ASSOC);
+$users = $db->selectAll('SELECT * FROM users WHERE status = ?', ['active'], PDO::FETCH_ASSOC);
+```
+
+`selectRow()` returns the first row or `false`. `selectAll()` returns the rows
+as an array. Both accept the PDO fetch mode as the third argument and default
+to the connection's `PDO::ATTR_DEFAULT_FETCH_MODE`.
+
+Both methods require a statement that produces result columns. They throw
+`Azera\Db\Exception` otherwise:
+
+```php
+// Throws: "Statement produces no result columns, so there is nothing to fetch"
+$db->selectAll('DELETE FROM users WHERE id = ?', [1]);
+```
+
+Use `$db->query()` for write statements. Previously, `selectAll()` returned
+`true` for a `DELETE`, which could cause `count()` to raise a `TypeError`.
+
 ## Transactions
 
 ```php

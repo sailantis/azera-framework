@@ -177,29 +177,79 @@ the backend-agnostic alternative.
 
 ---
 
-### save() · <small>[🗎](../../src/Orm/Model.php#L213)</small>
+### insert() · <small>[🗎](../../src/Orm/Model.php#L213)</small>
 
-`public function save(): bool`
+`public function insert(): bool`
 
-Save the model through the [`EntityManager`](Orm_EntityManager.md) — the ONE
-write pipeline for facade and EM-direct use.
+Insert this model, regardless of whether its primary key is set.
 
-Untracked entity: adopt() first. With all ID fields set the baseline
-is empty → the flush writes every set column (legacy blind-UPDATE
-parity for manually built models); without IDs it schedules INSERT
-and the EM backfills auto-generated PKs.
-
-Returns true when a write happened (a no-op flush — nothing scheduled
-— means the model was already in sync).
+Unlike `save()`, this method does not infer whether the model is
+new from its identity. Use it when inserting a new row with a
+caller-assigned key, such as an imported ID or deterministic UUID.
 
 **Return value**
 
 - Type: `bool`
+- Description: True when the INSERT was executed
+
+**Throws**
+
+- LogicException  when the model is already tracked (it has an
+identity in this request; use `update()`
+or `save()` for a tracked model)
 
 
 ---
 
-### delete() · <small>[🗎](../../src/Orm/Model.php#L254)</small>
+### update() · <small>[🗎](../../src/Orm/Model.php#L245)</small>
+
+`public function update(): bool`
+
+Update this model by identity.
+
+A tracked model writes only fields changed since its baseline snapshot.
+An untracked model with a complete identity is adopted with an empty
+baseline, so every set non-key field is written.
+
+Returns false when there are no changes to write.
+
+**Return value**
+
+- Type: `bool`
+- Description: True when an UPDATE was executed
+
+**Throws**
+
+- LogicException  when no primary key is declared or any ID field
+is unset
+
+
+---
+
+### save() · <small>[🗎](../../src/Orm/Model.php#L290)</small>
+
+`public function save(): bool`
+
+Save the model through the [`EntityManager`](Orm_EntityManager.md) write pipeline.
+
+For an untracked model, `save()` adopts it first. If all ID fields are
+set, the empty baseline causes every set column to be written. If no
+IDs are set, it schedules an INSERT and the EntityManager fills
+auto-generated primary keys.
+
+Identity-based inference does not check whether a row exists. For a
+manually created model with an assigned key, use `insert()` or
+`update()` to choose the operation explicitly.
+
+**Return value**
+
+- Type: `bool`
+- Description: True when a write was performed; false when no changes<br>were pending
+
+
+---
+
+### delete() · <small>[🗎](../../src/Orm/Model.php#L331)</small>
 
 `public function delete(): bool`
 
@@ -220,7 +270,7 @@ else is needed here.
 
 ---
 
-### refresh() · <small>[🗎](../../src/Orm/Model.php#L283)</small>
+### refresh() · <small>[🗎](../../src/Orm/Model.php#L360)</small>
 
 `public function refresh(): static|null`
 
@@ -237,7 +287,7 @@ models and models with scheduled unflushed writes.
 
 ---
 
-### hasChanged() · <small>[🗎](../../src/Orm/Model.php#L298)</small>
+### hasChanged() · <small>[🗎](../../src/Orm/Model.php#L375)</small>
 
 `public function hasChanged(): bool`
 
@@ -251,7 +301,7 @@ true when any metadata column has a set value).
 
 ---
 
-### changedData() · <small>[🗎](../../src/Orm/Model.php#L309)</small>
+### changedData() · <small>[🗎](../../src/Orm/Model.php#L386)</small>
 
 `public function changedData(): array`
 
@@ -265,7 +315,7 @@ Field-name-keyed map of values that differ from the heap baseline
 
 ---
 
-### loadState() · <small>[🗎](../../src/Orm/Model.php#L318)</small>
+### loadState() · <small>[🗎](../../src/Orm/Model.php#L395)</small>
 
 `public function loadState(): static`
 
@@ -279,7 +329,7 @@ snapshot (the loadState() replacement). No-op for untracked entities.
 
 ---
 
-### setDefaultRole() · <small>[🗎](../../src/Orm/Model.php#L343)</small>
+### setDefaultRole() · <small>[🗎](../../src/Orm/Model.php#L420)</small>
 
 `public static function setDefaultRole(string $role): void`
 
@@ -298,7 +348,7 @@ Set both the read and write database role for this model class.
 
 ---
 
-### setDefaultReadRole() · <small>[🗎](../../src/Orm/Model.php#L354)</small>
+### setDefaultReadRole() · <small>[🗎](../../src/Orm/Model.php#L431)</small>
 
 `public static function setDefaultReadRole(string $role): void`
 
@@ -317,7 +367,7 @@ Set the database role used for SELECT queries on this model class.
 
 ---
 
-### setDefaultWriteRole() · <small>[🗎](../../src/Orm/Model.php#L364)</small>
+### setDefaultWriteRole() · <small>[🗎](../../src/Orm/Model.php#L441)</small>
 
 `public static function setDefaultWriteRole(string $role): void`
 
@@ -336,7 +386,7 @@ Set the database role used for INSERT/UPDATE/DELETE queries on this model class.
 
 ---
 
-### readRole() · <small>[🗎](../../src/Orm/Model.php#L401)</small>
+### readRole() · <small>[🗎](../../src/Orm/Model.php#L478)</small>
 
 `public function readRole(): string`
 
@@ -350,7 +400,7 @@ Return the database connection role used for read (SELECT) queries.
 
 ---
 
-### writeRole() · <small>[🗎](../../src/Orm/Model.php#L411)</small>
+### writeRole() · <small>[🗎](../../src/Orm/Model.php#L488)</small>
 
 `public function writeRole(): string`
 
@@ -364,7 +414,7 @@ Return the database connection role used for write (INSERT/UPDATE/DELETE) querie
 
 ---
 
-### readConnection() · <small>[🗎](../../src/Orm/Model.php#L423)</small>
+### readConnection() · <small>[🗎](../../src/Orm/Model.php#L500)</small>
 
 `public function readConnection(): Azera\Db\Database`
 
@@ -379,7 +429,7 @@ Resolves the configured read role via [`DatabaseManager::getOrDefault()`](Db_Dat
 
 ---
 
-### writeConnection() · <small>[🗎](../../src/Orm/Model.php#L436)</small>
+### writeConnection() · <small>[🗎](../../src/Orm/Model.php#L513)</small>
 
 `public function writeConnection(): Azera\Db\Database`
 

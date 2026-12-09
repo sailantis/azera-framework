@@ -86,7 +86,26 @@ advised method.
 
 ---
 
-### plan() · <small>[🗎](../../src/Aop/AopRuntime.php#L81)</small>
+### clearAllPlans() · <small>[🗎](../../src/Aop/AopRuntime.php#L80)</small>
+
+`public static function clearAllPlans(): void`
+
+Forget every memoized plan, whatever namespace it was published under.
+
+Used when the interceptor map changes and the affected namespace cannot be
+named reliably. A caller that knows the namespace should prefer
+`clearPlans()`, which leaves other factories alone; this one is for the
+case where the answer would have to be GUESSED — a wrong guess does not throw,
+it silently leaves a plan that keeps invoking the interceptor it captured.
+
+**Return value**
+
+- Type: `void`
+
+
+---
+
+### plan() · <small>[🗎](../../src/Aop/AopRuntime.php#L95)</small>
 
 `public static function plan(string $namespace, string $class, string $method, array $advice = [], array $parameterNames = []): Azera\Aop\AopPlan`
 

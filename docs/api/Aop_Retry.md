@@ -24,7 +24,7 @@ class ApiService implements Advised
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Aop/Retry.php#L25)</small>
+### __construct() · <small>[🗎](../../src/Aop/Retry.php#L24)</small>
 
 `public function __construct(int $times = 3, int $backoff = 0): mixed`
 
