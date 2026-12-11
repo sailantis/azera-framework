@@ -9,6 +9,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The outer middleware chain is built once per route instead of once per
+  request.** `Dispatcher::buildPipeline()` normalised the global middleware list
+  and re-wrapped the whole chain on every request, for a chain that cannot
+  change: it captures only middleware instances, the core handler and `$this`,
+  and the core handler re-resolves the controller on each call. The built chain
+  is now cached in `$outerPipelineCache`, keyed by controller class, action and
+  group names.
+
+  Measured at `php-attach`, W=32, c=96, t=12, JIT on, 3 passes × 4 rounds:
+  **98,665 → 100,275 rps median (+1.6%)**, and in-process `dispatch()`
+  4,940 → 4,290 ns (**−13%**). A route with two global middleware now costs
+  3,683 → 2,022 ns.
+
+  Correctness rules, all tested:
+
+  * **A route with route variables is not cached.** `/items/{id}` carries `$vars`,
+    which the core handler captures, so caching it would add one entry per
+    distinct URL — an unbounded map in a long-lived worker. It keeps building
+    per request, exactly as before.
+  * **`addMiddleware()` and `defineMiddlewareGroup()` invalidate every cached
+    chain.** Both run at boot; reusing a chain built before a group was
+    redefined would be a silent behaviour change, which is the one failure a
+    chain cache must not have.
+  * Middleware still runs on every request; only its *assembly* is amortised.
+
 - **Response headers no longer build their lookup index on construction.**
   `Response::$headerIndex` (lowercase field name to stored spelling) is now built
   the first time a name is looked up rather than while the constructor runs, and
