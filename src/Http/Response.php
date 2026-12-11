@@ -32,26 +32,39 @@ class Response
         protected string $body = '',
         protected ?Cookies $cookies = null
     ) {
-        // An integer key is a complete line rather than a name, so the older
-        // `['Content-Type: application/json']` form keeps working. Turning them
-        // into name => value pairs first keeps the loop below to one shape.
-        if (isset($headers[0])) {
+        // Two shapes are accepted. A list of complete `Name: value` lines — the form
+        // older releases used — has to be split, which is the one case that cannot be
+        // cheap. A name => value map is normalised to "every field is a list" and
+        // nothing more: see below.
+        if ($headers !== [] && isset($headers[0])) {
+            $this->headers = [];
+            // A local map, not {@see $headerIndex}: the index is built from
+            // {@see $headers}, which does not exist yet while this loop runs.
+            $seen = [];
             foreach ($headers as $line) {
                 [$name, $value] = self::parseHeaderLine((string) $line);
                 $lower = strtolower($name);
-                $key   = $this->headerIndex[$lower] ?? null;
+                $key   = $seen[$lower] ?? null;
                 if ($key === null) {
-                    $this->headerIndex[$lower] = $name;
-                    $this->headers[$name]      = [$value];
+                    $seen[$lower]         = $name;
+                    $this->headers[$name] = [$value];
                 } else {
                     $this->headers[$key][] = $value;
                 }
             }
         } else {
+            // A name => value map is normalised to "every field is a list", which is
+            // what {@see getHeaders()} documents and what the PSR-7 adapters unroll.
+            // `(array)` is the cheapest way to say that: it returns an array value
+            // unchanged and wraps a string in one.
+            //
+            // What is NOT done here is the two things that made this the most
+            // expensive statement in a routed request: `strtolower()` per field, and
+            // building {@see $headerIndex}. The index is only needed by a setter or a
+            // name lookup, and a response that is built and read never performs one,
+            // so it is built on first use instead.
             foreach ($headers as $name => $values) {
-                $lower = strtolower($name);
-                $this->headerIndex[$lower] = $name;
-                $this->headers[$name]      = (array) $values;
+                $this->headers[$name] = (array) $values;
             }
         }
 
@@ -60,6 +73,47 @@ class Response
         }
 
         $this->cookies = $cookies;
+    }
+
+    /**
+     * The spelling this response stores for a field, or `null` when it has none.
+     *
+     * The lookup side of {@see $headerIndex}, and the only place that reads it, so
+     * the index is built at most once per response.
+     */
+    private function indexedName(string $lower): ?string
+    {
+        return ($this->headerIndex ??= $this->buildIndex())[$lower] ?? null;
+    }
+
+    /**
+     * Record that `$lower` is stored under `$name`, building the index if needed.
+     *
+     * Every write to {@see $headers} that introduces a name goes through here, so
+     * a lazily built index cannot miss a field added after it was built.
+     */
+    private function indexName(string $lower, string $name): void
+    {
+        if ($this->headerIndex === null) {
+            $this->headerIndex = $this->buildIndex();
+        }
+
+        $this->headerIndex[$lower] = $name;
+    }
+
+    /**
+     * Build {@see $headerIndex} from {@see $headers}.
+     *
+     * @return array<string, string>
+     */
+    private function buildIndex(): array
+    {
+        $index = [];
+        foreach ($this->headers as $name => $values) {
+            $index[strtolower((string) $name)] = (string) $name;
+        }
+
+        return $index;
     }
 
     /**
@@ -105,9 +159,17 @@ class Response
      * field. Keeping the first spelling preserves what the application wrote
      * while still matching any casing on lookup.
      *
-     * @var array<string, string>
+     * **Built on first lookup, not on construction.** The common response is built
+     * once from a map and then read, and building this eagerly made every such
+     * response pay a `strtolower()` and a hash insert per header for an index that
+     * nothing read: measured at ~140 ns of a ~4.9 us request, the largest single
+     * cost the v0.5.0 header rework added. `null` means "not built yet", and it is
+     * built from {@see $headers} the first time a name is looked up, so it stays
+     * correct even if {@see $headers} was written by a subclass in between.
+     *
+     * @var array<string, string>|null
      */
-    protected array $headerIndex = [];
+    protected ?array $headerIndex = null;
 
     /**
      * Field names already accepted by {@see validateName()}.
@@ -300,9 +362,9 @@ class Response
         }
 
         if (\is_array($value) || $value instanceof \JsonSerializable) {
-            if (($this->headerIndex['content-type'] ?? null) === null) {
-                $this->headerIndex['content-type'] = 'Content-Type';
-                $this->headers['Content-Type']     = ['application/json'];
+            if ($this->indexedName('content-type') === null) {
+                $this->headers['Content-Type'] = ['application/json'];
+                $this->indexName('content-type', 'Content-Type');
             }
             $this->body = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             return $this;
@@ -314,9 +376,9 @@ class Response
         }
 
         if (\is_string($value) || $value instanceof \Stringable) {
-            if (($this->headerIndex['content-type'] ?? null) === null) {
-                $this->headerIndex['content-type'] = 'Content-Type';
-                $this->headers['Content-Type']     = ['text/html; charset=utf-8'];
+            if ($this->indexedName('content-type') === null) {
+                $this->headers['Content-Type'] = ['text/html; charset=utf-8'];
+                $this->indexName('content-type', 'Content-Type');
             }
             $this->body = (string) $value;
             return $this;
@@ -350,11 +412,11 @@ class Response
         }
 
         $lower = strtolower($name);
-        $key   = $this->headerIndex[$lower] ?? null;
+        $key   = $this->indexedName($lower);
 
         if ($key === null) {
-            $this->headerIndex[$lower] = $name;
-            $this->headers[$name]      = [$value];
+            $this->headers[$name] = [$value];
+            $this->indexName($lower, $name);
             return $this;
         }
 
@@ -390,14 +452,14 @@ class Response
                 self::validateValues($name, $values);
             }
             $lower = strtolower($name);
-            $key   = $this->headerIndex[$lower] ?? null;
+            $key   = $this->indexedName($lower);
 
             if ($key === null) {
-                $this->headerIndex[$lower] = $name;
                 $key = $name;
             }
 
             $this->headers[$key] = $values;
+            $this->indexName($lower, $key);
         }
 
         return $this;
@@ -424,11 +486,11 @@ class Response
         }
 
         $lower = strtolower($name);
-        $key   = $this->headerIndex[$lower] ?? null;
+        $key   = $this->indexedName($lower);
 
         if ($key === null) {
-            $this->headerIndex[$lower] = $name;
-            $this->headers[$name]      = [$value];
+            $this->headers[$name] = [$value];
+            $this->indexName($lower, $name);
             return $this;
         }
 
@@ -514,9 +576,9 @@ class Response
         }
 
         $headers = $this->headers;
-        $name    = $this->headerIndex['set-cookie'] ?? null;
+        $name    = $this->indexedName('set-cookie');
         if ($name !== null) {
-            $headers[$name] = [...$headers[$name], ...$lines];
+            $headers[$name] = [...(array) $headers[$name], ...$lines];
         } else {
             $headers['Set-Cookie'] = $lines;
         }
@@ -535,8 +597,8 @@ class Response
     public function getHeaderValues(string $name): array
     {
         $key    = strtolower($name);
-        $name   = $this->headerIndex[$key] ?? null;
-        $values = $name === null ? [] : $this->headers[$name];
+        $name   = $this->indexedName($key);
+        $values = $name === null ? [] : (array) $this->headers[$name];
 
         if ($key === 'set-cookie') {
             $values = [...$values, ...$this->pendingCookieLines()];
@@ -789,7 +851,13 @@ class Response
                 continue;
             }
 
-            unset($this->headers[$name], $this->headerIndex[$lower]);
+            unset($this->headers[$name]);
+        }
+
+        // Some entries were just removed, so an index built before this point lists
+        // names that are no longer stored. Discarding it is cheaper than pruning.
+        if ($this->headerIndex !== null) {
+            $this->headerIndex = $this->buildIndex();
         }
 
         return $this;

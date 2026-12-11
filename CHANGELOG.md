@@ -9,6 +9,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Response headers no longer build their lookup index on construction.**
+  `Response::$headerIndex` (lowercase field name to stored spelling) is now built
+  the first time a name is looked up rather than while the constructor runs, and
+  a name => value map is normalised with `(array)` alone instead of a
+  `strtolower()` plus a hash insert per field. A response that is constructed and
+  read — which is what a routed action produces — performs neither.
+
+  The constructor of a one-header response drops from **150 ns to 99 ns** in a
+  same-file micro-benchmark, which is where the effect is visible because both
+  variants share one JIT state. **It is not visible at HTTP level**: at
+  `php-attach`, `W=32 c=96 t=12`, JIT on, 3 passes × 4 rounds, this measured
+  100,943 rps against 101,273 rps for the unmodified `v0.8.0-rc.2` — inside the
+  ~2% round-to-round spread, because 50 ns is 0.05% of that request. It is kept
+  because it is strictly less work for an identical result, not because it
+  recovers the regression; that regression is elsewhere (see below).
+
+  The public header contract is unchanged: `getHeaders()` still returns
+  `array<string, list<string>>`, repeated fields keep every value in order, and
+  cookies still merge into `Set-Cookie`.
+
+- **Where the v0.4.2 → v0.8.0-rc.2 request cost actually went.** Bisected with
+  the *same* application tree and the *same* composer autoloader, swapping only
+  the `sailantis/*` framework directories, so the framework version is the only
+  variable. In-process, one warmed boot dispatching `GET /echo`:
+
+  | framework | ns/request | dispatch | headers |
+  |---|---:|---:|---:|
+  | v0.4.0 | 3,613 | — | — |
+  | v0.4.2 | 3,583 | 3,388 | 65 |
+  | **v0.5.0** | **4,970** | **4,761** | 191 |
+  | v0.6.0 | 4,884 | — | 189 |
+  | v0.7.0 | 4,843 | — | 188 |
+  | v0.8.0-rc.2 | 4,924 | 5,055 | 189 |
+
+  The whole step is `v0.4.2 → v0.5.0` (+39%); nothing after it moves. Within that
+  range two commits account for it: `caa998e` (cookie refactor) and `05abc69`
+  (headers stored by field name). **Dispatch is the cost centre, not headers** —
+  `Dispatcher` goes from 3,388 to 4,761 ns (+1,373 of the ~1,390 ns step) while
+  the header constructor adds 126 ns and request construction adds 61 ns. The
+  per-request `finalizeResponse()` cookie merge that `caa998e` added was measured
+  by removing it: 5,770 → 5,724 ns, no effect, because the bench app never
+  creates a jar. The remaining dispatch cost is the two-stage middleware pipeline
+  and per-route context activation those commits introduced.
+  At HTTP level the same step is **104,250 → 101,250 rps (−3.0%)**, and
+  `v0.5.0` + `v0.8.0-rc.2` together are −4.1%: the in-process 39% is diluted by
+  transport, which is why the arm-level regression looked unexplained.
+
 - **Hex/RGB styles adapt to the terminal's color depth.** `Console` detects
   support for 24-bit truecolor, the 256-color palette, or the basic 16-color
   palette. It emits `\033[38;2;R;G;Bm` only when truecolor is supported. At
