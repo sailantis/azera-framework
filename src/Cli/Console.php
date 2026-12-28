@@ -136,6 +136,39 @@ class Console
         return $this->globalHelp;
     }
 
+    /**
+     * Options parsed from argv for the action being dispatched.
+     *
+     * Held on the console as well as on the task because the task does not exist yet
+     * while argv is being parsed — and because code that runs between the two (the
+     * context activation, {@see self::instantiateTask()}) is the only place a global
+     * flag can still influence something. Empty until {@see self::dispatch()} runs.
+     *
+     * @var array<string, mixed>
+     */
+    protected array $options = [];
+
+    /**
+     * Every option parsed from argv for the action being dispatched.
+     *
+     * @return array<string, mixed>
+     */
+    public function options(): array
+    {
+        return $this->options;
+    }
+
+    /**
+     * A single parsed option, with an optional default.
+     *
+     * @param string $key     The option name (without leading dashes).
+     * @param mixed  $default Returned when the option was not given.
+     */
+    public function option(string $key, mixed $default = null): mixed
+    {
+        return $this->options[$key] ?? $default;
+    }
+
     // -------------------------------------------------------------------------
     //  Task registry / reflection helpers
     // -------------------------------------------------------------------------
@@ -189,6 +222,63 @@ class Console
     public function addMiddleware($middleware): void
     {
         $this->globalMiddleware[] = $middleware;
+    }
+
+    /**
+     * Listeners run once per dispatch, after argv is parsed and before the task is
+     * constructed.
+     *
+     * @var list<callable>
+     */
+    protected array $dispatchListeners = [];
+
+    /**
+     * Register a callback that runs on every dispatch, after the command line has been
+     * parsed and **before the task is constructed**.
+     *
+     * This is the only point at which the options exist but the task does not, which
+     * makes it the only place that can act on a global flag before a task constructor
+     * reads it. A middleware cannot: it runs inside the action pipeline, so the task
+     * has already been constructed (and may already have read `$this->options`).
+     *
+     * ```php
+     * $console->onDispatch(function (array $options, string $task, ?string $action): void {
+     *     if (!empty($options['silent'])) {
+     *         // …quiet the output sink before anything writes
+     *     }
+     * });
+     * ```
+     *
+     * The callback receives the parsed options — the same array the task will get as
+     * `$this->options` — plus the resolved task and action names, both as typed on the
+     * command line (`sync-all`, not `syncAllAction`).
+     *
+     * A listener is skipped for `--help` and for a task that does not exist: neither
+     * reaches a task, so there is nothing to configure. It runs before the action name
+     * is validated, so a listener sees an unknown action exactly as the user typed it.
+     *
+     * Listeners run in registration order and are not called to return anything. A
+     * listener that needs to refuse the command should throw; the exception propagates
+     * out of `process()` the way an error from dispatch always has, rather than being
+     * swallowed into a zero exit status.
+     *
+     * @param callable(array<string, mixed>, string, string|null): void $listener
+     */
+    public function onDispatch(callable $listener): void
+    {
+        $this->dispatchListeners[] = $listener;
+    }
+
+    /**
+     * Run every registered dispatch listener.
+     *
+     * @param array<string, mixed> $options
+     */
+    protected function runDispatchListeners(array $options, string $taskName, ?string $actionName): void
+    {
+        foreach ($this->dispatchListeners as $listener) {
+            $listener($options, $taskName, $actionName);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -419,11 +509,23 @@ class Console
             return;
         }
 
-        // Parse options first, because --context must be honoured before the task
-        // is constructed: its constructor, `$middlewares` and `$interceptors` can all
-        // resolve services, and a console never matched a route, so nothing has
-        // activated that wiring yet.
+        // Parse options first, because neither the dispatch listeners nor --context
+        // may run before the options exist: the listeners receive them, and context
+        // activation must precede construction so the constructor, `$middlewares` and
+        // `$interceptors` can all resolve services — a console never matched a route,
+        // so nothing has activated that wiring yet.
         [$params, $options] = $this->splitArgs($params);
+
+        // Hold the options on the console: from here on they are readable without a
+        // task, which is what makes them reachable from a dispatch listener and what
+        // lets instantiateTask() hand them to a constructor.
+        $this->options = $options;
+
+        // Dispatch listeners: the options exist, the task does not. This is the only
+        // window in which a global flag can still influence the task's construction,
+        // so it is where `--verbosity`-style setup belongs when it is not process
+        // setup the entry point can do outright.
+        $this->runDispatchListeners($options, $taskName, $actionName);
 
         // Context groups.
         //
@@ -454,8 +556,11 @@ class Console
             return;
         }
 
-        $task = new $class();
-        if (!$task instanceof Task) {
+        // Context activation is the last step before construction: it may resolve
+        // services the constructor, `$middlewares` and `$interceptors` use, so it has
+        // to happen first — but after the listeners, which are about options.
+        $task = $this->instantiateTask($class);
+        if ($task === null) {
             $this->stderrln("Task class '{$class}' is not a valid Task.");
             return;
         }
@@ -489,8 +594,11 @@ class Console
             }
         }
 
-        // Options were parsed above, before the task was constructed, so
-        // `--context` could be honoured first. Positional params are unchanged.
+        // The task was constructed by instantiateTask(), which handed it these
+        // options and this console *before* running its constructor. Assigning
+        // them again is deliberate: a constructor is free to replace either
+        // property, and the parsed argv and the dispatching console are the
+        // dispatching console's to decide, not the task's.
         $task->options = $options;
         $task->console = $this;
 
@@ -530,6 +638,71 @@ class Console
         // Collect the task's verdict. Dispatch stays void: the caller reads the
         // status from getExitCode() and decides whether to exit.
         $this->exitCode = $task->getExitCode();
+    }
+
+    /**
+     * Construct a task with its options (`$this->options`, `$this->option()`) and
+     * its console (`$this->console`, `$this->console->option()`) already populated.
+     *
+     * A task constructor is ordinary application code: it reads `$this->options` to
+     * pick a model setup, a retry count or a debug flag, and it resolves services.
+     * Leaving the property empty until after construction made every such read a
+     * silent no-op — `??` fell through to the default with no error — which is how
+     * `--model-setup=large` could parse correctly and still not take effect.
+     *
+     * `new $class()` cannot pass the options: most task constructors take no
+     * parameters, and a task is free to declare none at all. So the object is made
+     * without its constructor, the two properties are assigned, and only then is the
+     * constructor run. The result is what a caller would get from
+     * `new X()` on an object whose properties happen to be set already, which is the
+     * only ordering that satisfies both "the constructor sees the options" and
+     * "the constructor signature stays `__construct()`".
+     *
+     * Constraints this preserves, each of which `new $class()` also enforces:
+     *
+     *   - abstract classes still fail (`newInstanceWithoutConstructor()` refuses them);
+     *   - a constructor with required parameters still throws `ArgumentCountError`;
+     *   - the constructor still runs exactly once, and a subclass
+     *     `parent::__construct()` call reaches the parent one normally;
+     *   - declared property defaults, `option()` and the middleware/interceptor
+     *     accessors all work before any assignment, because the fresh instance has
+     *     those defaults applied.
+     *
+     * Non-`Task` classes are not constructed at all: the console has no business
+     * pre-populating properties on something it cannot dispatch, and the caller
+     * reports the class name it already has.
+     *
+     * @param class-string $class A class already known to exist.
+     * @return Task|null The constructed task, or null when the class is not a {@see Task}.
+     */
+    protected function instantiateTask(string $class): ?Task
+    {
+        // `Task` itself is not a subclass of itself, but it must still reach the
+        // reflection path so that instantiating it fails as loudly as `new Task()`
+        // always has ("Cannot instantiate abstract class") instead of being
+        // downgraded to a message.
+        if ($class !== Task::class && !is_subclass_of($class, Task::class)) {
+            return null;
+        }
+
+        $ref = new \ReflectionClass($class);
+        if ($ref->isAbstract()) {
+            $this->stderrln("Cannot instantiate abstract class {$class}");
+            return null;
+        }
+
+        $constructor = $ref->getConstructor();
+
+        /** @var Task $task */
+        $task           = $ref->newInstanceWithoutConstructor();
+        $task->options  = $this->options;
+        $task->console  = $this;
+
+        if ($constructor !== null) {
+            $constructor->invoke($task);
+        }
+
+        return $task;
     }
 
     /**
@@ -743,7 +916,7 @@ class Console
         }
 
         // float
-        if (preg_match('/^-?\d+\.\d+$/', $param)) {
+        if (preg_match('/^-?\d+(\.\d+|[eE][+-]?\d+)?$/', $param)) {
             return (float) $param;
         }
 

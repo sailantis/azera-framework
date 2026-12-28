@@ -34,6 +34,11 @@ $ctx->set(EventDispatcherInterface::class, function () {
 });
 ```
 
+To deactivate a dispatcher again (e.g. per job in a resident worker), call
+`$ctx->unset(EventDispatcherInterface::class)`. The next `events()` falls back
+to the default `NullEventDispatcher`; `set(EventDispatcherInterface::class, null)`
+does not remove the registration.
+
 ## EventDispatcher
 
 `Azera\Event\EventDispatcher` is the default implementation.
@@ -149,7 +154,7 @@ use Azera\Db\Event\TransactionRolledBack;
 $dispatcher->listen(QueryExecuted::class, function (QueryExecuted $event) use ($ctx) {
     if ($event->durationMs > 100) {
         $ctx->logger()->warning('Slow query', [
-            'sql' => $event->query,
+            'sql' => $event->sql,
             'duration_ms' => $event->durationMs,
         ]);
     }

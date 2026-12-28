@@ -15,7 +15,15 @@ abstract class Task
     /** @var Console The Console instance that is executing this task. */
     public Console $console;
 
-    /** @var array<string, mixed> Parsed options from the command line. */
+    /**
+     * Parsed options from the command line.
+     *
+     * Populated **before** the constructor runs, together with {@see $console}, so a
+     * constructor can branch on a flag (`$this->option('model-setup', 'default')`)
+     * instead of assigning the property itself. See {@see Console::instantiateTask()}.
+     *
+     * @var array<string, mixed>
+     */
     public array $options = [];
 
     /**

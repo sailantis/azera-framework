@@ -63,9 +63,35 @@ class Query extends Condition
     protected ?array $resolvedSource = null;
 
     /**
-     * @var array<string, array> Resolved joined-table descriptors, keyed by logical name.
+     * Model class behind each SQL table qualifier, keyed by alias.
+     *
+     * Populated by {@see table()}, {@see from()} and {@see join()} for the
+     * primary source and every join, so a qualified field is validated
+     * against the metadata of the source it names. A `null` value marks a
+     * qualifier with no model metadata (subquery, literal table, mapping
+     * entry); an absent key marks a qualifier that was not registered yet.
+     *
+     * @var array<string, ?class-string>
      */
-    protected array $resolvedJoins = [];
+    protected array $qualifierModels = [];
+
+    /**
+     * @var array<string, string> Qualified fields whose qualifier was unknown
+     *      when they were set, awaiting a later join() and re-checked at
+     *      compile time.
+     */
+    protected array $deferredFields = [];
+
+    /**
+     * Select-list aliases declared on this query, keyed by alias name.
+     *
+     * Collected from string terms (`title AS name`) and Sql nodes
+     * (`Sql::raw(...)->as('n')`) in {@see columns()}, so ORDER BY and
+     * GROUP BY accept an alias the query itself declared.
+     *
+     * @var array<string, true>
+     */
+    protected array $columnAliases = [];
 
     /* -------------------------------------------------------------
      *  INSTANCE PROPERTIES
@@ -306,9 +332,13 @@ class Query extends Condition
             }
         }
 
-        $this->resolvedSource = $this->resolve($name);
+        $resolved = $this->resolve($name);
+        $this->resolvedSource = $resolved;
         $this->table          = $this->getFullTableName($name, $alias);
         $this->forceSelect    = false;
+        $this->registerQualifier($alias, $resolved);
+        $this->registerQualifier($resolved['source'], $resolved);
+        $this->registerQualifier($name, $resolved);
         return $this;
     }
 
@@ -332,10 +362,16 @@ class Query extends Condition
             if ($alias) {
                 $sql .= ' AS ' . $this->quoteIdentifier($alias);
             }
+            // A subquery exposes columns we cannot check against metadata.
+            $this->registerQualifier($alias, null);
         } else {
-            $this->resolvedSource = $this->resolve($source);
+            $resolved = $this->resolve($source);
+            $this->resolvedSource = $resolved;
             $this->forceSelect    = false;
             $sql = $this->getFullTableName($source, $alias);
+            $this->registerQualifier($alias, $resolved);
+            $this->registerQualifier($resolved['source'], $resolved);
+            $this->registerQualifier($source, $resolved);
         }
 
         $this->table = $sql;
@@ -367,8 +403,13 @@ class Query extends Condition
             foreach ($list as $column) {
                 // Sql nodes represent explicit SQL expressions.
                 if ($column instanceof Sql) {
+                    if (($alias = $column->getAlias()) !== null) {
+                        $this->columnAliases[$alias] = true;
+                    }
                     continue;
                 }
+
+                $this->registerColumnAlias((string) $column);
                 $this->validateColumnTerm((string) $column);
             }
 
@@ -377,6 +418,18 @@ class Query extends Condition
             $this->columns = null;
         }
         return $this;
+    }
+
+    /**
+     * Remember a select-list alias declared via `<term> AS <alias>` so a
+     * later ORDER BY / GROUP BY may refer to it.
+     */
+    protected function registerColumnAlias(string $column): void
+    {
+        $term = trim($column);
+        if (preg_match('/^(.+?)\s+AS\s+(\S+)$/i', $term, $m)) {
+            $this->columnAliases[trim($m[2], '"`')] = true;
+        }
     }
 
     /**
@@ -590,6 +643,8 @@ class Query extends Condition
      */
     public function join(string|Query $model, string|Condition|null $alias = null, string|Condition|null $conditions = null, ?string $type = null): static
     {
+        $isSubquery = $model instanceof Query;
+
         if ($model instanceof Query) {
             $this->subQueryBindings = $model->getBindings() + $this->subQueryBindings;
             $model = '(' . $model->toSql() . ')';
@@ -626,8 +681,11 @@ class Query extends Condition
             }
         }
 
-        // Register the table so join conditions can resolve its alias.
-        $table = $this->getFullTableName($model, is_string($alias) ? $alias : null);
+        // Register the table and its model: join conditions resolve the alias,
+        // and qualified fields validate against the joined model's metadata.
+        $joinAlias = \is_string($alias) ? $alias : null;
+        $table = $this->getFullTableName($model, $joinAlias);
+        $this->registerJoinQualifier($isSubquery, $model, $joinAlias);
 
         if (!isset($this->joins)) {
             $this->joins = [];
@@ -663,7 +721,7 @@ class Query extends Condition
                 if ($term instanceof Sql) {
                     continue;
                 }
-                $this->validateField((string) $term);
+                $this->validateField((string) $term, true);
             }
         }
         return $this;
@@ -740,7 +798,7 @@ class Query extends Condition
                 if ($term instanceof Sql) {
                     continue;
                 }
-                $this->validateField((string) $term);
+                $this->validateField((string) $term, true);
             }
         }
 
@@ -1148,6 +1206,81 @@ class Query extends Condition
     }
 
     /**
+     * Register the model behind a SQL table qualifier (alias or table name).
+     *
+     * @param string|null $qualifier Alias or table name used in SQL
+     * @param array|null  $resolved  Resolver descriptor, or null when the
+     *                               source exposes no model metadata
+     */
+    protected function registerQualifier(?string $qualifier, ?array $resolved): void
+    {
+        if (empty($qualifier)) {
+            return;
+        }
+
+        $this->qualifierModels[$qualifier] = $resolved['modelClass'] ?? null;
+    }
+
+    /**
+     * Register a joined source so fields qualified by its alias validate
+     * against that source's model. A subquery exposes no metadata.
+     *
+     * @param bool        $isSubquery Whether the joined source is a Query
+     * @param string      $model      Logical model name (post alias-stripping)
+     * @param string|null $alias      Join alias
+     */
+    protected function registerJoinQualifier(bool $isSubquery, string $model, ?string $alias): void
+    {
+        if ($isSubquery) {
+            $this->registerQualifier($alias, null);
+            return;
+        }
+
+        $resolved = $this->resolve($model);
+        $this->registerQualifier($alias, $resolved);
+        $this->registerQualifier($resolved['source'], $resolved);
+        $this->registerQualifier($model, $resolved);
+    }
+
+    /**
+     * Return the metadata fields a qualified name must resolve against, or
+     * null when the qualifier carries no metadata (subquery, literal table,
+     * mapping entry) or is not registered yet.
+     *
+     * @param string $qualifier Table alias or name
+     * @param string $field     The field term, re-checked once joined
+     * @return array<string, mixed>|null
+     */
+    protected function qualifierFields(string $qualifier, string $field): ?array
+    {
+        if (!array_key_exists($qualifier, $this->qualifierModels)) {
+            // The join may come after columns()/orderBy(); re-check once
+            // every source is known.
+            $this->deferredFields[$field] = $field;
+            return null;
+        }
+
+        $modelClass = $this->qualifierModels[$qualifier];
+        if ($modelClass === null || Metadata::isCompiling($modelClass)) {
+            return null;
+        }
+
+        return Metadata::for($modelClass)['columns'];
+    }
+
+    /**
+     * Re-validate fields whose table qualifier was unknown when they were
+     * set. Called before compiling a statement.
+     */
+    protected function validateDeferredFields(): void
+    {
+        foreach ($this->deferredFields as $field) {
+            $this->validateField($field);
+        }
+        $this->deferredFields = [];
+    }
+
+    /**
      * Return the resolved model's metadata fields, or null for a raw query.
      * The result is cached for this query.
      *
@@ -1168,10 +1301,17 @@ class Query extends Condition
     /**
      * Validate a model-backed field against metadata.
      *
-     * Qualified fields and optional ORDER BY directions are accepted.
+     * A bare field is checked against the query's own model. A qualified
+     * field is checked against the model behind its table qualifier, so
+     * joined columns validate against the joined model. Optional ORDER BY
+     * directions are accepted.
+     *
+     * When `$allowAliases` is set (ORDER BY / GROUP BY), a bare term that
+     * matches an alias declared in this query's SELECT list is accepted.
+     *
      * Raw-table queries are not checked because they have no model metadata.
      */
-    protected function validateField(string $field): string
+    protected function validateField(string $field, bool $allowAliases = false): string
     {
         $fields = $this->modelFields();
         if ($fields === null) {
@@ -1185,16 +1325,46 @@ class Query extends Condition
             $term = trim($m[1]);
         }
 
-        // Validate the field portion of a qualified name.
+        // Validate the table qualifier and field of a qualified name.
         if (($pos = strpos($term, '.')) !== false) {
-            $term = substr($term, $pos + 1);
+            $qualifier = trim(substr($term, 0, $pos));
+            $term      = trim(substr($term, $pos + 1));
+
+            // Accept only bare SQL identifiers on both sides; the right side
+            // may also be `*` (a table-qualified star selects every column).
+            if (
+                !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $qualifier)
+                || ($term !== '*' && !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $term))
+            ) {
+                throw new \InvalidArgumentException(
+                    "Invalid field expression '{$field}' on {$this->resolvedSource['modelClass']}. Use Sql::raw() or Sql::expr() for complex expressions."
+                );
+            }
+
+            $qualifiedFields = $this->qualifierFields($qualifier, $field);
+            if ($term === '*') {
+                // The qualifier is still checked/deferred, but a star names
+                // no field to look up in the joined model's metadata.
+                return $field;
+            }
+            if ($qualifiedFields !== null && !isset($qualifiedFields[$term])) {
+                $sourceModel = $this->qualifierModels[$qualifier];
+                throw new \InvalidArgumentException(
+                    "Unknown field '{$term}' on {$sourceModel} (alias '{$qualifier}')"
+                );
+            }
+            return $field;
         }
 
         // Accept only bare SQL identifiers.
         if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $term)) {
             throw new \InvalidArgumentException(
-                "Invalid field expression '{$field}' on {$this->resolvedSource['modelClass']}"
+                "Invalid field expression '{$field}' on {$this->resolvedSource['modelClass']}. Use Sql::raw() or Sql::expr() for complex expressions."
             );
+        }
+
+        if ($allowAliases && isset($this->columnAliases[$term])) {
+            return $field;
         }
 
         if (!isset($fields[$term])) {
@@ -1404,7 +1574,13 @@ class Query extends Condition
             return 0;
         }
 
-        return (int) ($result->fetchColumn() ?? 0);
+        // Retrieve all count values and sum them up
+        $total = 0;
+        foreach ($result->fetchAllColumn() as $count) {
+            $total += (int) $count;
+        }
+
+        return $total;
     }
 
     /* -------------------------------------------------------------
@@ -1421,6 +1597,8 @@ class Query extends Condition
         if (empty($this->table)) {
             throw new LogicException('No table set for SELECT query');
         }
+
+        $this->validateDeferredFields();
 
         $statement = 'SELECT ';
         if (!empty($this->distinct)) {
@@ -1988,6 +2166,8 @@ class Query extends Condition
             throw new LogicException('No table set for exists() query');
         }
 
+        $this->validateDeferredFields();
+
         $statement = 'SELECT 1 FROM ' . $this->table;
 
         if (isset($this->joins)) {
@@ -2031,6 +2211,8 @@ class Query extends Condition
         if (empty($this->table)) {
             throw new LogicException('No table set for COUNT query');
         }
+
+        $this->validateDeferredFields();
 
         $statement = 'SELECT COUNT(*) as __a_count__ FROM ';
         $statement .= $this->table;

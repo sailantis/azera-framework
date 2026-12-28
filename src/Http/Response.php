@@ -214,14 +214,30 @@ class Response
     }
 
     /**
-     * Set the HTTP status code.
+     * Set the HTTP status code, and optionally the body that goes with it.
      *
-     * @param int $code HTTP status code (e.g. 200, 404).
+     * The one-call form for a status that carries its own message, e.g.
+     * `->setStatus(404, 'Not Found')`. Passing `$body` is exactly
+     * {@see setBody()}, so it drops a file body the same way; omitting it
+     * (`null`) leaves the body untouched, which keeps a handler that only
+     * overrides a status from discarding the body its middleware wrote.
+     *
+     * Only `''` expresses "no body". A status that must not carry one (204,
+     * 304, 1xx) still needs `->setStatus(204, '')`: the empty string is a
+     * body, `null` is the absence of the argument.
+     *
+     * @param int         $code HTTP status code (e.g. 200, 404).
+     * @param string|null $body Body to send with it; `null` keeps the current one.
      * @return $this
      */
-    public function setStatus(int $code): static
+    public function setStatus(int $code, ?string $body = null): static
     {
         $this->status = $code;
+
+        if ($body !== null) {
+            $this->setBody($body);
+        }
+
         return $this;
     }
 
@@ -1125,7 +1141,7 @@ class Response
     {
         return new static(
             status: $status,
-            headers: ['Content-Type' => 'application/json'],
+            headers: ['Content-Type' => ['application/json']],
             body: json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
         );
     }
@@ -1141,7 +1157,7 @@ class Response
     {
         return new static(
             status: $status,
-            headers: ['Content-Type' => 'text/plain; charset=utf-8'],
+            headers: ['Content-Type' => ['text/plain; charset=utf-8']],
             body: $text
         );
     }
@@ -1157,7 +1173,7 @@ class Response
     {
         return new static(
             status: $status,
-            headers: ['Content-Type' => 'text/html; charset=utf-8'],
+            headers: ['Content-Type' => ['text/html; charset=utf-8']],
             body: $html
         );
     }
@@ -1173,20 +1189,21 @@ class Response
     {
         return new static(
             status: $status,
-            headers: ['Location' => $url],
+            headers: ['Location' => [$url]],
             body: ''
         );
     }
 
     /**
-     * Create a response with only a status code and an empty body.
+     * Create a response with a status code and an optional body.
      *
-     * @param int $status HTTP status code.
+     * @param int    $status HTTP status code.
+     * @param string $body   Response body (default empty).
      * @return static
      */
-    public static function status(int $status): static
+    public static function status(int $status, string $body = ''): static
     {
-        return new static(status: $status);
+        return new static(status: $status, body: $body);
     }
 
 }

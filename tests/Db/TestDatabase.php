@@ -255,6 +255,10 @@ class TestPdoStatement extends \PDOStatement
     protected int $position = 0;
     protected int $fetchMode = \PDO::FETCH_BOTH;
     protected ?string $fetchClass = null;
+
+    /** Column index used by FETCH_COLUMN fetches, mirroring PDO's argument. */
+    protected int $fetchColumnIndex = 0;
+
     public bool $cursorClosed = false;
 
     public function __construct(array $results = [])
@@ -284,6 +288,14 @@ class TestPdoStatement extends \PDOStatement
         $row  = $this->results[$this->position++];
         $mode = $mode === \PDO::FETCH_BOTH ? $this->fetchMode : $mode;
 
+        // FETCH_COLUMN needs the column index, which PDO passes as the
+        // second variadic argument in the real extension. Without it the
+        // whole row would be returned and silently coerce to 1 on (int).
+        if ($mode === \PDO::FETCH_COLUMN) {
+            $values = array_values($row);
+            return $values[$this->fetchColumnIndex] ?? false;
+        }
+
         switch ($mode) {
             case \PDO::FETCH_CLASS:
                 if ($this->fetchClass === null) {
@@ -309,6 +321,12 @@ class TestPdoStatement extends \PDOStatement
     #[\ReturnTypeWillChange]
     public function fetchAll(int $mode = \PDO::FETCH_BOTH, ...$args)
     {
+        // PDO reads the column index for FETCH_COLUMN from the variadic
+        // arguments rather than from $mode's bit pattern.
+        if ($mode === \PDO::FETCH_COLUMN) {
+            $this->fetchColumnIndex = (int) ($args[0] ?? 0);
+        }
+
         $result = [];
         while ($row = $this->fetch($mode)) {
             $result[] = $row;

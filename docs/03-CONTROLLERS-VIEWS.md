@@ -509,11 +509,11 @@ View names are always confined to their view path (or namespace root). Because v
 
 ```php
 // UNSAFE – the client controls the include target
-$this->view()->render($this->request()->get('page'));
+$this->view()->render($this->request()->query('page'));
 
 // Safe – allowlist the permitted views
 $allowed = ['home', 'about', 'contact'];
-$page = in_array($this->request()->get('page'), $allowed, true) ? $this->request()->get('page') : 'home';
+$page = in_array($this->request()->query('page'), $allowed, true) ? $this->request()->query('page') : 'home';
 
 $this->view()->render($page);
 ```

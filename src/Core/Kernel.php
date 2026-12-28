@@ -81,8 +81,7 @@ final class Kernel
             if ($allowed !== null) {
                 $response = $this->context->response();
                 $response
-                    ->setStatus(405)
-                    ->setBody("405 Method Not Allowed\n")
+                    ->setStatus(405, "405 Method Not Allowed\n")
                     ->setHeader('Content-Type', 'text/plain; charset=utf-8')
                     ->setHeader('Allow', implode(', ', $allowed));
 

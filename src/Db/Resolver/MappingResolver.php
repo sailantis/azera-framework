@@ -18,9 +18,7 @@ class MappingResolver implements TableResolver
 {
     public function __construct(
         private ModelMapping $mapping,
-    )
-    {
-    }
+    ) {}
 
     public function resolve(string $name): array
     {
@@ -31,16 +29,16 @@ class MappingResolver implements TableResolver
         }
 
         $connection = $entry['connection'] ?? null;
-        $read = $entry['read'] ?? $connection;
-        $write = $entry['write'] ?? $connection;
+        $read       = $entry['read'] ?? $connection;
+        $write      = $entry['write'] ?? $connection;
 
         return [
-            'source' => $entry['source'],
-            'schema' => $entry['schema'] ?? null,
-            'read' => $read,
-            'write' => $write,
+            'source'     => $entry['source'],
+            'schema'     => $entry['schema'] ?? null,
+            'read'       => $read,
+            'write'      => $write,
             'modelClass' => null,
-            'idFields' => null,
+            'idFields'   => null,
         ];
     }
 }

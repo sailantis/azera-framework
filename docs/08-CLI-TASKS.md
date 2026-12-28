@@ -30,6 +30,7 @@ $console->setComposerRoot(__DIR__);
 // App\Tasks is included automatically; add other namespaces as needed:
 // $console->addNamespace('App\\Admin\\Tasks');
 $console->process(array_slice($argv, 1));
+exit($console->getExitCode());
 ```
 
 The commands in this guide use the optional `console.php`. When using the
@@ -258,7 +259,7 @@ Actions:
 
 ## Reading Options
 
-Options (`--flag`, `--key=value`, `--no-flag`) are parsed from the command line **before** calling the action method and are available as an associative array.
+Options (`--flag`, `--key=value`, `--no-flag`) are parsed from the command line **before** the task is constructed and are available as an associative array.
 
 ```php
 // Option --apply        → $this->options['apply']  = true
@@ -275,6 +276,44 @@ $role = $this->option('database', 'read');
 $dryRun = !$this->option('apply', false);
 ```
 
+### Options in the constructor
+
+Because the options are parsed first, `$this->options`, `$this->option()` and
+`$this->console` are all populated **while the constructor runs**. Picking a setup
+from a flag in the constructor is therefore safe:
+
+```php
+class TranslateTask extends Task
+{
+    private string $modelSetup;
+    private int $maxRetries;
+
+    public function __construct()
+    {
+        $this->modelSetup = $this->option('model-setup', 'default');
+        $this->maxRetries = $this->option('max-retries', 3);
+    }
+
+    public function runAction(): void
+    {
+        $this->info("Using {$this->modelSetup}"); // sees --model-setup
+    }
+}
+```
+
+The same values are readable from the console — useful for code that runs before an
+action method exists, such as a middleware that wants a global flag:
+
+```php
+$verbosity = $this->console->option('verbosity');
+```
+
+`Console::option()` and `Console::options()` are populated once dispatch begins; before
+that they are empty.
+
+A constructor must still take no required parameters, for the same reason it always
+had to: the console constructs tasks without arguments.
+
 ---
 
 ## Context Groups on the Command Line
@@ -282,7 +321,7 @@ $dryRun = !$this->option('apply', false);
 A web request activates the groups required by its matched route (see the AOP and boot
 documentation). Since a console command has no matched route, it activates groups
 **before constructing the task**, allowing the constructor, `$middlewares`, and
-`$interceptors` to resolve services.
+`$interceptors` to resolve services — and to read `$this->options`.
 
 By default, the console activates every declared group:
 
@@ -380,6 +419,44 @@ Global middleware runs for every task action across all tasks. Register it on th
 ```php
 $console->addMiddleware(GlobalLogMiddleware::class);
 ```
+
+### Dispatch listeners (pre-construction)
+
+A middleware runs *inside* the action pipeline, so by the time it executes the task has
+already been constructed — and a constructor that read `$this->options` has already
+read it. Global setup that must be in place **before the task exists** needs a dispatch
+listener instead:
+
+```php
+$console->onDispatch(function (array $options, string $task, ?string $action): void {
+    if (!empty($options['silent'])) {
+        // quiet the output sink before anything writes to it
+    }
+});
+```
+
+The listener receives:
+
+| Argument    | Value                                                              |
+|-------------|--------------------------------------------------------------------|
+| `$options`  | The parsed options — the same array the task gets as `$this->options` |
+| `$task`     | The task name as typed (`sync-all`)                                |
+| `$action`   | The action name as typed, or `null` for a bare invocation           |
+
+It runs after argv is parsed and before the task is constructed, so it is the only
+extension point that can see the options while the task does not yet exist. It is
+skipped for `--help` and for an unknown task (neither constructs a task), and it runs
+before the action name is validated.
+
+Listeners run in registration order. They return nothing; a listener that must refuse
+the command throws, and the exception propagates out of `process()` rather than being
+swallowed into a zero exit status.
+
+`Console::option()` / `Console::options()` are already populated when listeners run, so
+a listener can use them instead of the `$options` argument.
+
+`--context` is handled *after* the listeners, because activating context groups may
+resolve services — which is preparation for the constructor, not for the listener.
 
 ### AOP interceptors
 

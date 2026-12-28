@@ -28,7 +28,7 @@ or individual `read`/`write` overrides). No model hydration is available —
 
 ---
 
-### resolve() · <small>[🗎](../../src/Db/Resolver/MappingResolver.php#L25)</small>
+### resolve() · <small>[🗎](../../src/Db/Resolver/MappingResolver.php#L23)</small>
 
 `public function resolve(string $name): array`
 

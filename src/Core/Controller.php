@@ -152,8 +152,8 @@ abstract class Controller
 	 * The pending response for this request.
 	 *
 	 * Sugar over `AppContext::response()`: mutate it to build the response the
-	 * framework will send, or return your own `Response` instead (which then
-	 * wins). Cookies queued here survive either way.
+	 * framework will send. Faster than returning a new `Response` is to mutate
+	 * this one.
 	 */
 	public function response(): Response
 	{
@@ -162,7 +162,6 @@ abstract class Controller
 
 	/**
 	 * Get the Cookies service from the context for managing cookies.
-	 * @return Cookies
 	 */
 	public function cookies(): Cookies
 	{

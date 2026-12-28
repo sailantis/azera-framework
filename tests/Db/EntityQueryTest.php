@@ -125,6 +125,140 @@ class EntityQueryTest extends TestCase
         $this->assertTrue(true);
     }
 
+    /**
+     * A qualified field belongs to the joined model, not the query's own
+     * model: `au.name` is valid even though Comment has no `name` column.
+     */
+    public function testJoinedModelColumnsValidateAgainstTheJoinedModel(): void
+    {
+        $sql = Comment::query('c')
+            ->columns(['c.body', 'au.name AS authorName'])
+            ->join(Author::class, 'au', 'au.id = c.author_id')
+            ->orderBy(['au.name DESC'])
+            ->returnSql()
+            ->select();
+
+        $this->assertStringContainsString('"au"."name" AS "authorName"', $sql);
+        $this->assertStringContainsString('ORDER BY "au"."name" DESC', $sql);
+    }
+
+    /** A table-qualified star selects every column of that source. */
+    public function testQualifiedStarColumnsPassThrough(): void
+    {
+        $sql = Comment::query('c')
+            ->columns(['c.*', 'au.*'])
+            ->join(Author::class, 'au', 'au.id = c.author_id')
+            ->returnSql()
+            ->select();
+
+        $this->assertStringContainsString('"c".*', $sql);
+        $this->assertStringContainsString('"au".*', $sql);
+    }
+
+    /** ORDER BY / GROUP BY accept an alias declared in this query's SELECT list. */
+    public function testOrderAndGroupByAcceptDeclaredSelectAliases(): void
+    {
+        $sql = Comment::query('c')
+            ->columns([
+                \Azera\Db\Sql::raw('COUNT(*)')->as('n'),
+                'c.body AS text',
+            ])
+            ->groupBy('text')
+            ->orderBy('n DESC')
+            ->returnSql()
+            ->select();
+
+        $this->assertStringContainsString('GROUP BY "text"', $sql);
+        $this->assertStringContainsString('ORDER BY "n" DESC', $sql);
+    }
+
+    /** An alias declared on another query is not visible here. */
+    public function testOrderByAliasFromAnotherQueryIsRejected(): void
+    {
+        Comment::query('c')->columns([\Azera\Db\Sql::raw('COUNT(*)')->as('n')]);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("Unknown field 'n'");
+
+        Comment::query('c')->orderBy('n DESC');
+    }
+
+    /** A star is only valid as the whole field, not glued onto text. */
+    public function testQualifiedStarRejectsTrailingJunk(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Comment::query('c')->columns(['c.*x']);
+    }
+
+    /**
+     * columns() usually runs before join() in a chain, so the qualifier is
+     * not registered yet. The check is deferred to compile time, once every
+     * source is known — it must still fire.
+     */
+    public function testDeferredJoinedColumnTypoIsRejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("Unknown field 'nmae' on " . Author::class);
+
+        Comment::query('c')
+            ->columns(['c.body', 'au.nmae'])
+            ->join(Author::class, 'au', 'au.id = c.author_id')
+            ->returnSql()
+            ->select();
+    }
+
+    /** A root-model typo is named against the root model. */
+    public function testQualifiedRootColumnTypoIsRejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("Unknown field 'bdy' on " . Comment::class);
+
+        Comment::query('c')->columns(['c.bdy'])->returnSql()->select();
+    }
+
+    /**
+     * A field that exists on the joined model is still unknown when
+     * attributed to the root model's alias.
+     */
+    public function testJoinedColumnAttributedToRootModelIsRejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("Unknown field 'name' on " . Comment::class);
+
+        Comment::query('c')
+            ->columns(['c.name'])
+            ->join(Author::class, 'au', 'au.id = c.author_id')
+            ->returnSql()
+            ->select();
+    }
+
+    /**
+     * An alias the query never declares has no metadata to check, so it keeps
+     * working — the same permissive behaviour as before the joined-source
+     * validation was added.
+     */
+    public function testUnknownQualifierIsNotValidated(): void
+    {
+        $sql = Comment::query('c')->columns(['zz.id'])->returnSql()->select();
+
+        $this->assertStringContainsString('"zz"."id"', $sql);
+    }
+
+    /** A subquery source exposes no metadata, so its columns pass through. */
+    public function testSubquerySourceIsNotValidated(): void
+    {
+        $sql = \Azera\Db\Query::raw($this->db)
+            ->from(\Azera\Db\Query::raw($this->db)
+                ->table('author', 'a')
+                ->columns(['a.id', 'a.name']), 'x')
+            ->columns(['x.id', 'x.name'])
+            ->returnSql()
+            ->select();
+
+        $this->assertStringContainsString('AS "x"', $sql);
+    }
+
     /* --------------------------------------------- operator-aware where */
 
     public function testOperatorWhereBindsParams(): void

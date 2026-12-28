@@ -22,7 +22,7 @@ In model mode, `orderBy()`, `groupBy()` and `columns()` validate every term agai
 ```php
 // Safe: allowlist a request-supplied sort key before it reaches the builder
 $allowed = ['name', 'email', 'created_at'];
-$sort = $this->request()->get('sort');
+$sort = $this->request()->query('sort');
 $sort = in_array($sort, $allowed, true) ? $sort : 'name';
 
 User::query()->orderBy($sort);
@@ -47,7 +47,7 @@ verbatim. **Never** interpolate user input through them.
 
 ```php
 // UNSAFE – never do this
-$col = $this->request()->get('sort');
+$col = $this->request()->query('sort');
 User::query()->orderBy(Sql::raw($col));
 
 // Safe alternative – validate against an allowlist first

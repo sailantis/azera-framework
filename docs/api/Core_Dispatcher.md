@@ -57,7 +57,7 @@ controller, or action middleware.
 
 ---
 
-### defineContextGroup() · <small>[🗎](../../src/Core/Dispatcher.php#L86)</small>
+### defineContextGroup() · <small>[🗎](../../src/Core/Dispatcher.php#L128)</small>
 
 `public function defineContextGroup(string $name, callable $activator): void`
 
@@ -86,7 +86,7 @@ requirement has to be serialisable for [`Router::exportState()`](Core_Router.md#
 
 ---
 
-### activateContexts() · <small>[🗎](../../src/Core/Dispatcher.php#L100)</small>
+### activateContexts() · <small>[🗎](../../src/Core/Dispatcher.php#L142)</small>
 
 `public function activateContexts(array $names): void`
 
@@ -109,7 +109,7 @@ would turn a stale table into a 500 on every request that matched it.
 
 ---
 
-### activateAllContexts() · <small>[🗎](../../src/Core/Dispatcher.php#L145)</small>
+### activateAllContexts() · <small>[🗎](../../src/Core/Dispatcher.php#L187)</small>
 
 `public function activateAllContexts(): void`
 
@@ -135,7 +135,7 @@ Under php-fpm this is likewise never the right call.
 
 ---
 
-### activeContexts() · <small>[🗎](../../src/Core/Dispatcher.php#L155)</small>
+### activeContexts() · <small>[🗎](../../src/Core/Dispatcher.php#L197)</small>
 
 `public function activeContexts(): array`
 
@@ -148,7 +148,7 @@ The context groups currently active in this process.
 
 ---
 
-### declaredContextGroups() · <small>[🗎](../../src/Core/Dispatcher.php#L165)</small>
+### declaredContextGroups() · <small>[🗎](../../src/Core/Dispatcher.php#L207)</small>
 
 `public function declaredContextGroups(): array`
 
@@ -161,7 +161,7 @@ The declared context groups: name => activator.
 
 ---
 
-### defineMiddlewareGroup() · <small>[🗎](../../src/Core/Dispatcher.php#L180)</small>
+### defineMiddlewareGroup() · <small>[🗎](../../src/Core/Dispatcher.php#L222)</small>
 
 `public function defineMiddlewareGroup(string $name, array $middleware): void`
 
@@ -185,7 +185,7 @@ applied in the order they are listed on the route.
 
 ---
 
-### getBaseNamespace() · <small>[🗎](../../src/Core/Dispatcher.php#L231)</small>
+### getBaseNamespace() · <small>[🗎](../../src/Core/Dispatcher.php#L279)</small>
 
 `public function getBaseNamespace(): string`
 
@@ -199,7 +199,7 @@ Get the base namespace for controllers.
 
 ---
 
-### setBaseNamespace() · <small>[🗎](../../src/Core/Dispatcher.php#L242)</small>
+### setBaseNamespace() · <small>[🗎](../../src/Core/Dispatcher.php#L290)</small>
 
 `public function setBaseNamespace(string $baseNamespace): static`
 
@@ -218,7 +218,7 @@ Set the base namespace for controllers. This namespace will be prefixed to all c
 
 ---
 
-### getDefaultController() · <small>[🗎](../../src/Core/Dispatcher.php#L253)</small>
+### getDefaultController() · <small>[🗎](../../src/Core/Dispatcher.php#L301)</small>
 
 `public function getDefaultController(): string`
 
@@ -232,7 +232,7 @@ Get the default controller name used when a route doesn't provide one.
 
 ---
 
-### setDefaultController() · <small>[🗎](../../src/Core/Dispatcher.php#L264)</small>
+### setDefaultController() · <small>[🗎](../../src/Core/Dispatcher.php#L312)</small>
 
 `public function setDefaultController(string $defaultController): static`
 
@@ -255,7 +255,7 @@ Set the default controller name.
 
 ---
 
-### getDefaultAction() · <small>[🗎](../../src/Core/Dispatcher.php#L278)</small>
+### getDefaultAction() · <small>[🗎](../../src/Core/Dispatcher.php#L326)</small>
 
 `public function getDefaultAction(): string`
 
@@ -269,7 +269,7 @@ Get the default action name used when a route doesn't provide one.
 
 ---
 
-### setDefaultAction() · <small>[🗎](../../src/Core/Dispatcher.php#L289)</small>
+### setDefaultAction() · <small>[🗎](../../src/Core/Dispatcher.php#L337)</small>
 
 `public function setDefaultAction(string $defaultAction): static`
 
@@ -292,7 +292,7 @@ Set the default action name.
 
 ---
 
-### dispatch() · <small>[🗎](../../src/Core/Dispatcher.php#L306)</small>
+### dispatch() · <small>[🗎](../../src/Core/Dispatcher.php#L354)</small>
 
 `public function dispatch(array $routeInfo): Azera\Http\Response`
 

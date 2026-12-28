@@ -6,9 +6,12 @@ require_once __DIR__ . '/../vendor/autoload.php';
 
 use Azera\AppContext;
 use Azera\Core\Engines\ClarityEngine;
+use Azera\Event\EventDispatcher;
+use Azera\Event\NullEventDispatcher;
 use Azera\Http\Session;
 use Azera\Core\ViewEngine;
 use PHPUnit\Framework\TestCase;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use RuntimeException;
 
 class AppContextTestService
@@ -265,5 +268,42 @@ class AppContextTest extends TestCase
 
         $this->assertSame($session, $ctx->session());
         $this->assertSame($session, $ctx->get(Session::class));
+    }
+
+    public function testUnsetRestoresBuiltInDefaultDefinitionAndDropsInstance(): void
+    {
+        $ctx = new AppContext();
+        $ctx->setLazy(EventDispatcherInterface::class, fn() => new EventDispatcher());
+        $installed = $ctx->events();
+
+        $ctx->unset(EventDispatcherInterface::class);
+
+        $this->assertInstanceOf(NullEventDispatcher::class, $ctx->events());
+        $this->assertNotSame($installed, $ctx->events());
+        $this->assertTrue($ctx->has(EventDispatcherInterface::class));
+    }
+
+    public function testUnsetDropsCustomRegistration(): void
+    {
+        $ctx = new AppContext();
+        $ctx->set('custom.service', $first = new \stdClass());
+        $this->assertSame($first, $ctx->get('custom.service'));
+
+        $ctx->unset('custom.service');
+
+        $this->assertFalse($ctx->has('custom.service'));
+        $this->assertNull($ctx->tryGet('custom.service'));
+        $this->assertNull($ctx->getOrNull('custom.service'));
+
+        $this->expectException(RuntimeException::class);
+        $ctx->get('custom.service');
+    }
+
+    public function testUnsetUnknownIdIsANoOp(): void
+    {
+        $ctx = new AppContext();
+        $ctx->unset('never.registered');
+
+        $this->assertFalse($ctx->has('never.registered'));
     }
 }

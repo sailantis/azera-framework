@@ -359,8 +359,7 @@ class Dispatcher
         if (!empty($routeInfo['__auto_options'])) {
             $methods  = implode(', ', $routeInfo['__allowed_methods']);
             $response = $this->context->response();
-            $response->setStatus(204)
-                ->setBody('')
+            $response->setStatus(204, '')
                 ->setHeader('Allow', $methods)
                 ->setHeader('Access-Control-Allow-Methods', $methods)
                 ->setHeader('Access-Control-Allow-Headers', '*');

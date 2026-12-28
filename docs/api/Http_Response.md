@@ -124,17 +124,28 @@ the file themselves.
 
 ---
 
-### setStatus() · <small>[🗎](../../src/Http/Response.php#L222)</small>
+### setStatus() · <small>[🗎](../../src/Http/Response.php#L233)</small>
 
-`public function setStatus(int $code): static`
+`public function setStatus(int $code, string|null $body = null): static`
 
-Set the HTTP status code.
+Set the HTTP status code, and optionally the body that goes with it.
+
+The one-call form for a status that carries its own message, e.g.
+`->setStatus(404, 'Not Found')`. Passing `$body` is exactly
+`setBody()`, so it drops a file body the same way; omitting it
+(`null`) leaves the body untouched, which keeps a handler that only
+overrides a status from discarding the body its middleware wrote.
+
+Only `''` expresses "no body". A status that must not carry one (204,
+304, 1xx) still needs `->setStatus(204, '')`: the empty string is a
+body, `null` is the absence of the argument.
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
 | `$code` | int | - | HTTP status code (e.g. 200, 404). |
+| `$body` | string\|null | `null` | Body to send with it; `null` keeps the current one. |
 
 **Return value**
 
@@ -143,7 +154,7 @@ Set the HTTP status code.
 
 ---
 
-### getStatus() · <small>[🗎](../../src/Http/Response.php#L233)</small>
+### getStatus() · <small>[🗎](../../src/Http/Response.php#L249)</small>
 
 `public function getStatus(): int`
 
@@ -156,7 +167,7 @@ Get the HTTP status code.
 
 ---
 
-### getBody() · <small>[🗎](../../src/Http/Response.php#L249)</small>
+### getBody() · <small>[🗎](../../src/Http/Response.php#L265)</small>
 
 `public function getBody(): string`
 
@@ -179,7 +190,7 @@ and stream it itself.
 
 ---
 
-### setBody() · <small>[🗎](../../src/Http/Response.php#L275)</small>
+### setBody() · <small>[🗎](../../src/Http/Response.php#L291)</small>
 
 `public function setBody(string $body): static`
 
@@ -203,7 +214,7 @@ instead of returning a new one.
 
 ---
 
-### fillWith() · <small>[🗎](../../src/Http/Response.php#L296)</small>
+### fillWith() · <small>[🗎](../../src/Http/Response.php#L312)</small>
 
 `public function fillWith(mixed $value): static`
 
@@ -229,7 +240,7 @@ middleware already chose.
 
 ---
 
-### setHeader() · <small>[🗎](../../src/Http/Response.php#L343)</small>
+### setHeader() · <small>[🗎](../../src/Http/Response.php#L359)</small>
 
 `public function setHeader(string $name, string|null $value = null): static`
 
@@ -258,7 +269,7 @@ repeated field such as `Set-Cookie` instead of replacing it.
 
 ---
 
-### setHeaders() · <small>[🗎](../../src/Http/Response.php#L376)</small>
+### setHeaders() · <small>[🗎](../../src/Http/Response.php#L392)</small>
 
 `public function setHeaders(array $headers): static`
 
@@ -285,7 +296,7 @@ one, as PSR-7's `withHeader()` does; `addHeaders()` appends instead.
 
 ---
 
-### addHeader() · <small>[🗎](../../src/Http/Response.php#L417)</small>
+### addHeader() · <small>[🗎](../../src/Http/Response.php#L433)</small>
 
 `public function addHeader(string $name, string|null $value = null): static`
 
@@ -312,7 +323,7 @@ This is what `addCookie()` uses when the caller appends a raw
 
 ---
 
-### addHeaders() · <small>[🗎](../../src/Http/Response.php#L445)</small>
+### addHeaders() · <small>[🗎](../../src/Http/Response.php#L461)</small>
 
 `public function addHeaders(array $headers): static`
 
@@ -331,7 +342,7 @@ Append several header fields, each with `addHeader()` semantics.
 
 ---
 
-### addCookie() · <small>[🗎](../../src/Http/Response.php#L470)</small>
+### addCookie() · <small>[🗎](../../src/Http/Response.php#L486)</small>
 
 `public function addCookie(Azera\Http\Cookie $cookie): static`
 
@@ -354,7 +365,7 @@ response is sent, exactly one line per cookie goes out.
 
 ---
 
-### getHeaders() · <small>[🗎](../../src/Http/Response.php#L508)</small>
+### getHeaders() · <small>[🗎](../../src/Http/Response.php#L524)</small>
 
 `public function getHeaders(): array`
 
@@ -374,7 +385,7 @@ Queued cookies are included as `Set-Cookie` values.
 
 ---
 
-### getHeaderValues() · <small>[🗎](../../src/Http/Response.php#L535)</small>
+### getHeaderValues() · <small>[🗎](../../src/Http/Response.php#L551)</small>
 
 `public function getHeaderValues(string $name): array`
 
@@ -395,7 +406,7 @@ Queued cookies are included for `Set-Cookie`.
 
 ---
 
-### getHeader() · <small>[🗎](../../src/Http/Response.php#L558)</small>
+### getHeader() · <small>[🗎](../../src/Http/Response.php#L574)</small>
 
 `public function getHeader(string $name, string|null $default = null): string|null`
 
@@ -419,7 +430,7 @@ A header present with an empty value returns `''`; an absent header returns
 
 ---
 
-### getHeaderLines() · <small>[🗎](../../src/Http/Response.php#L574)</small>
+### getHeaderLines() · <small>[🗎](../../src/Http/Response.php#L590)</small>
 
 `public function getHeaderLines(): array`
 
@@ -436,7 +447,7 @@ cookies are included as `Set-Cookie` lines.
 
 ---
 
-### write() · <small>[🗎](../../src/Http/Response.php#L593)</small>
+### write() · <small>[🗎](../../src/Http/Response.php#L609)</small>
 
 `public function write(string $text): static`
 
@@ -455,7 +466,7 @@ Append text to the response body.
 
 ---
 
-### setEtag() · <small>[🗎](../../src/Http/Response.php#L613)</small>
+### setEtag() · <small>[🗎](../../src/Http/Response.php#L629)</small>
 
 `public function setEtag(string $etag): static`
 
@@ -480,7 +491,7 @@ Pair this with `isNotModified()` for the actual 304 decision.
 
 ---
 
-### setLastModified() · <small>[🗎](../../src/Http/Response.php#L628)</small>
+### setLastModified() · <small>[🗎](../../src/Http/Response.php#L644)</small>
 
 `public function setLastModified(DateTimeInterface|int $lastModified): static`
 
@@ -503,7 +514,7 @@ in `If-Modified-Since`.
 
 ---
 
-### setExpires() · <small>[🗎](../../src/Http/Response.php#L642)</small>
+### setExpires() · <small>[🗎](../../src/Http/Response.php#L658)</small>
 
 `public function setExpires(DateTimeInterface|int $expires): static`
 
@@ -522,7 +533,7 @@ Set the `Expires` header.
 
 ---
 
-### setCache() · <small>[🗎](../../src/Http/Response.php#L668)</small>
+### setCache() · <small>[🗎](../../src/Http/Response.php#L684)</small>
 
 `public function setCache(int $seconds, bool $shared = false, bool $immutable = false): static`
 
@@ -553,7 +564,7 @@ URL — correct for a fingerprinted asset, wrong for anything else.
 
 ---
 
-### setNoCache() · <small>[🗎](../../src/Http/Response.php#L692)</small>
+### setNoCache() · <small>[🗎](../../src/Http/Response.php#L708)</small>
 
 `public function setNoCache(): static`
 
@@ -571,7 +582,7 @@ understands.
 
 ---
 
-### isNotModified() · <small>[🗎](../../src/Http/Response.php#L715)</small>
+### isNotModified() · <small>[🗎](../../src/Http/Response.php#L731)</small>
 
 `public function isNotModified(Azera\Http\Request $request): bool`
 
@@ -602,7 +613,7 @@ one validator (an unconditional 304 would be a lie).
 
 ---
 
-### notModifiedIfMatches() · <small>[🗎](../../src/Http/Response.php#L776)</small>
+### notModifiedIfMatches() · <small>[🗎](../../src/Http/Response.php#L792)</small>
 
 `public function notModifiedIfMatches(Azera\Http\Request $request): static`
 
@@ -637,7 +648,7 @@ copy. Per RFC 9110 the remaining representation headers (such as
 
 ---
 
-### setFileToSend() · <small>[🗎](../../src/Http/Response.php#L817)</small>
+### setFileToSend() · <small>[🗎](../../src/Http/Response.php#L833)</small>
 
 `public function setFileToSend(string $path, string|null $downloadName = null, bool $attachment = true): static`
 
@@ -672,7 +683,7 @@ unless one is already set.
 
 ---
 
-### getFile() · <small>[🗎](../../src/Http/Response.php#L847)</small>
+### getFile() · <small>[🗎](../../src/Http/Response.php#L863)</small>
 
 `public function getFile(): string|null`
 
@@ -685,7 +696,7 @@ The path of a file body, or `null` when the body is a string.
 
 ---
 
-### send() · <small>[🗎](../../src/Http/Response.php#L860)</small>
+### send() · <small>[🗎](../../src/Http/Response.php#L876)</small>
 
 `public function send(): void`
 
@@ -703,7 +714,7 @@ PHP a copy in the first.
 
 ---
 
-### json() · <small>[🗎](../../src/Http/Response.php#L1124)</small>
+### json() · <small>[🗎](../../src/Http/Response.php#L1140)</small>
 
 `public static function json(mixed $data, int $status = 200): static`
 
@@ -723,7 +734,7 @@ Create a JSON response.
 
 ---
 
-### text() · <small>[🗎](../../src/Http/Response.php#L1140)</small>
+### text() · <small>[🗎](../../src/Http/Response.php#L1156)</small>
 
 `public static function text(string $text, int $status = 200): static`
 
@@ -743,7 +754,7 @@ Create a plain-text response.
 
 ---
 
-### html() · <small>[🗎](../../src/Http/Response.php#L1156)</small>
+### html() · <small>[🗎](../../src/Http/Response.php#L1172)</small>
 
 `public static function html(string $html, int $status = 200): static`
 
@@ -763,7 +774,7 @@ Create an HTML response.
 
 ---
 
-### redirect() · <small>[🗎](../../src/Http/Response.php#L1172)</small>
+### redirect() · <small>[🗎](../../src/Http/Response.php#L1188)</small>
 
 `public static function redirect(string $url, int $status = 302): static`
 
@@ -783,17 +794,18 @@ Create a redirect response.
 
 ---
 
-### status() · <small>[🗎](../../src/Http/Response.php#L1187)</small>
+### status() · <small>[🗎](../../src/Http/Response.php#L1204)</small>
 
-`public static function status(int $status): static`
+`public static function status(int $status, string $body = ''): static`
 
-Create a response with only a status code and an empty body.
+Create a response with a status code and an optional body.
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
 | `$status` | int | - | HTTP status code. |
+| `$body` | string | `''` | Response body (default empty). |
 
 **Return value**
 

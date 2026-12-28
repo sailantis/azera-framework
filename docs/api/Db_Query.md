@@ -33,7 +33,7 @@ $count = Query::raw()->table('users')->where('active', 1)->count();
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Db/Query.php#L162)</small>
+### __construct() · <small>[🗎](../../src/Db/Query.php#L188)</small>
 
 `public function __construct(Azera\Db\Database|null $db = null): mixed`
 
@@ -52,7 +52,7 @@ Create a query, optionally using the given database connection.
 
 ---
 
-### new() · <small>[🗎](../../src/Db/Query.php#L170)</small>
+### new() · <small>[🗎](../../src/Db/Query.php#L196)</small>
 
 `public static function new(Azera\Db\Database|null $db = null): static`
 
@@ -71,7 +71,7 @@ Create a query using the default table resolver.
 
 ---
 
-### raw() · <small>[🗎](../../src/Db/Query.php#L178)</small>
+### raw() · <small>[🗎](../../src/Db/Query.php#L204)</small>
 
 `public static function raw(Azera\Db\Database|null $db = null): static`
 
@@ -90,7 +90,7 @@ Create a query that treats table names as literal and skips model mapping.
 
 ---
 
-### modelFor() · <small>[🗎](../../src/Db/Query.php#L192)</small>
+### modelFor() · <small>[🗎](../../src/Db/Query.php#L218)</small>
 
 `public static function modelFor(string $modelClass, Azera\Db\Database|null $db = null): Azera\Db\Query`
 
@@ -110,7 +110,7 @@ Create a model-backed query, optionally with an explicit connection.
 
 ---
 
-### using() · <small>[🗎](../../src/Db/Query.php#L202)</small>
+### using() · <small>[🗎](../../src/Db/Query.php#L228)</small>
 
 `public function using(Azera\Db\Resolver\TableResolver $resolver): static`
 
@@ -129,7 +129,7 @@ Set the table resolver for this query.
 
 ---
 
-### table() · <small>[🗎](../../src/Db/Query.php#L295)</small>
+### table() · <small>[🗎](../../src/Db/Query.php#L321)</small>
 
 `public function table(string $name, string|null $alias = null): static`
 
@@ -155,7 +155,7 @@ The name may include an alias as `"table" AS "alias"` or `"table alias"`.
 
 ---
 
-### from() · <small>[🗎](../../src/Db/Query.php#L325)</small>
+### from() · <small>[🗎](../../src/Db/Query.php#L355)</small>
 
 `public function from(Azera\Db\Query|string $source, string|null $alias = null): static`
 
@@ -182,7 +182,7 @@ supplied for a subquery.
 
 ---
 
-### columns() · <small>[🗎](../../src/Db/Query.php#L360)</small>
+### columns() · <small>[🗎](../../src/Db/Query.php#L396)</small>
 
 `public function columns(array|string|null $columns): static`
 
@@ -205,7 +205,7 @@ expressions.
 
 ---
 
-### limit() · <small>[🗎](../../src/Db/Query.php#L411)</small>
+### limit() · <small>[🗎](../../src/Db/Query.php#L464)</small>
 
 `public function limit(int $limit, int|null $offset = null): static`
 
@@ -225,7 +225,7 @@ Set the row limit and optional offset.
 
 ---
 
-### offset() · <small>[🗎](../../src/Db/Query.php#L425)</small>
+### offset() · <small>[🗎](../../src/Db/Query.php#L478)</small>
 
 `public function offset(int $offset): static`
 
@@ -244,7 +244,7 @@ Set the SELECT offset.
 
 ---
 
-### values() · <small>[🗎](../../src/Db/Query.php#L438)</small>
+### values() · <small>[🗎](../../src/Db/Query.php#L491)</small>
 
 `public function values(object|array $values, bool $escape = true): static`
 
@@ -265,7 +265,7 @@ public properties.
 
 ---
 
-### bulkValues() · <small>[🗎](../../src/Db/Query.php#L462)</small>
+### bulkValues() · <small>[🗎](../../src/Db/Query.php#L515)</small>
 
 `public function bulkValues(array $valuesList = [], bool $escape = true): static`
 
@@ -285,7 +285,7 @@ Set rows for a bulk INSERT. Each row maps columns to values.
 
 ---
 
-### hasValues() · <small>[🗎](../../src/Db/Query.php#L482)</small>
+### hasValues() · <small>[🗎](../../src/Db/Query.php#L535)</small>
 
 `public function hasValues(): bool`
 
@@ -298,7 +298,7 @@ Check whether the query has values.
 
 ---
 
-### set() · <small>[🗎](../../src/Db/Query.php#L494)</small>
+### set() · <small>[🗎](../../src/Db/Query.php#L547)</small>
 
 `public function set(array|string $column, mixed $value = null, bool $escape = true): static`
 
@@ -319,7 +319,7 @@ Set one or more values for an INSERT or UPDATE.
 
 ---
 
-### innerJoin() · <small>[🗎](../../src/Db/Query.php#L538)</small>
+### innerJoin() · <small>[🗎](../../src/Db/Query.php#L591)</small>
 
 `public function innerJoin(Azera\Db\Query|string $model, Azera\Db\Condition|string|null $alias = null, Azera\Db\Condition|string|null $conditions = null): static`
 
@@ -344,7 +344,7 @@ Add an INNER JOIN.
 
 ---
 
-### leftJoin() · <small>[🗎](../../src/Db/Query.php#L551)</small>
+### leftJoin() · <small>[🗎](../../src/Db/Query.php#L604)</small>
 
 `public function leftJoin(Azera\Db\Query|string $model, Azera\Db\Condition|string|null $alias = null, Azera\Db\Condition|string|null $conditions = null): static`
 
@@ -369,7 +369,7 @@ Add a LEFT JOIN.
 
 ---
 
-### rightJoin() · <small>[🗎](../../src/Db/Query.php#L564)</small>
+### rightJoin() · <small>[🗎](../../src/Db/Query.php#L617)</small>
 
 `public function rightJoin(Azera\Db\Query|string $model, Azera\Db\Condition|string|null $alias = null, Azera\Db\Condition|string|null $conditions = null): static`
 
@@ -394,7 +394,7 @@ Add a RIGHT JOIN.
 
 ---
 
-### crossJoin() · <small>[🗎](../../src/Db/Query.php#L577)</small>
+### crossJoin() · <small>[🗎](../../src/Db/Query.php#L630)</small>
 
 `public function crossJoin(Azera\Db\Query|string $model, Azera\Db\Condition|string|null $alias = null, Azera\Db\Condition|string|null $conditions = null): static`
 
@@ -419,7 +419,7 @@ Add a CROSS JOIN.
 
 ---
 
-### join() · <small>[🗎](../../src/Db/Query.php#L591)</small>
+### join() · <small>[🗎](../../src/Db/Query.php#L644)</small>
 
 `public function join(Azera\Db\Query|string $model, Azera\Db\Condition|string|null $alias = null, Azera\Db\Condition|string|null $conditions = null, string|null $type = null): static`
 
@@ -445,7 +445,7 @@ Add a JOIN clause.
 
 ---
 
-### orderBy() · <small>[🗎](../../src/Db/Query.php#L654)</small>
+### orderBy() · <small>[🗎](../../src/Db/Query.php#L712)</small>
 
 `public function orderBy(array|string $orderBy): static`
 
@@ -467,7 +467,7 @@ for an explicit SQL expression.
 
 ---
 
-### bind() · <small>[🗎](../../src/Db/Query.php#L677)</small>
+### bind() · <small>[🗎](../../src/Db/Query.php#L735)</small>
 
 `public function bind(object|array $bindParams): static`
 
@@ -486,7 +486,7 @@ Set named parameters for the prepared statement.
 
 ---
 
-### returnSql() · <small>[🗎](../../src/Db/Query.php#L691)</small>
+### returnSql() · <small>[🗎](../../src/Db/Query.php#L749)</small>
 
 `public function returnSql(bool $returnSql = true): static`
 
@@ -505,7 +505,7 @@ Set whether to return SQL instead of executing the query.
 
 ---
 
-### distinct() · <small>[🗎](../../src/Db/Query.php#L706)</small>
+### distinct() · <small>[🗎](../../src/Db/Query.php#L764)</small>
 
 `public function distinct(bool $distinct): static`
 
@@ -524,7 +524,7 @@ Set whether SELECT uses DISTINCT.
 
 ---
 
-### injectBeforeColumns() · <small>[🗎](../../src/Db/Query.php#L717)</small>
+### injectBeforeColumns() · <small>[🗎](../../src/Db/Query.php#L775)</small>
 
 `public function injectBeforeColumns(string $inject): static`
 
@@ -543,7 +543,7 @@ Set SQL to insert before the SELECT column list.
 
 ---
 
-### groupBy() · <small>[🗎](../../src/Db/Query.php#L732)</small>
+### groupBy() · <small>[🗎](../../src/Db/Query.php#L790)</small>
 
 `public function groupBy(array|string $groupBy): static`
 
@@ -565,7 +565,7 @@ for an explicit SQL expression.
 
 ---
 
-### forUpdate() · <small>[🗎](../../src/Db/Query.php#L756)</small>
+### forUpdate() · <small>[🗎](../../src/Db/Query.php#L814)</small>
 
 `public function forUpdate(bool $forUpdate): static`
 
@@ -584,7 +584,7 @@ Set whether to add a FOR UPDATE clause.
 
 ---
 
-### sharedLock() · <small>[🗎](../../src/Db/Query.php#L767)</small>
+### sharedLock() · <small>[🗎](../../src/Db/Query.php#L825)</small>
 
 `public function sharedLock(bool $sharedLock): static`
 
@@ -603,7 +603,7 @@ Set whether to add a shared-lock clause.
 
 ---
 
-### replace() · <small>[🗎](../../src/Db/Query.php#L782)</small>
+### replace() · <small>[🗎](../../src/Db/Query.php#L840)</small>
 
 `public function replace(bool $replace = true): static`
 
@@ -622,7 +622,7 @@ Set whether to use REPLACE INTO (MySQL or SQLite).
 
 ---
 
-### ignore() · <small>[🗎](../../src/Db/Query.php#L793)</small>
+### ignore() · <small>[🗎](../../src/Db/Query.php#L851)</small>
 
 `public function ignore(bool $ignore = true): static`
 
@@ -641,7 +641,7 @@ Set whether to ignore insert conflicts.
 
 ---
 
-### updateValues() · <small>[🗎](../../src/Db/Query.php#L812)</small>
+### updateValues() · <small>[🗎](../../src/Db/Query.php#L870)</small>
 
 `public function updateValues(array $updateValues, bool $escape = true): static`
 
@@ -667,7 +667,7 @@ delete-and-insert conflict path.
 
 ---
 
-### conflict() · <small>[🗎](../../src/Db/Query.php#L845)</small>
+### conflict() · <small>[🗎](../../src/Db/Query.php#L903)</small>
 
 `public function conflict(array|string|null $target): static`
 
@@ -689,7 +689,7 @@ partial-index predicate can be set with `conflictWhere()`.
 
 ---
 
-### conflictConstraint() · <small>[🗎](../../src/Db/Query.php#L880)</small>
+### conflictConstraint() · <small>[🗎](../../src/Db/Query.php#L938)</small>
 
 `public function conflictConstraint(string|null $constraint): static`
 
@@ -708,7 +708,7 @@ Set the constraint name for PostgreSQL's ON CONFLICT clause.
 
 ---
 
-### conflictWhere() · <small>[🗎](../../src/Db/Query.php#L905)</small>
+### conflictWhere() · <small>[🗎](../../src/Db/Query.php#L963)</small>
 
 `public function conflictWhere(string $predicate): static`
 
@@ -727,7 +727,7 @@ Set the partial-index predicate for the ON CONFLICT clause.
 
 ---
 
-### returning() · <small>[🗎](../../src/Db/Query.php#L922)</small>
+### returning() · <small>[🗎](../../src/Db/Query.php#L980)</small>
 
 `public function returning(array|string|null $columns): static`
 
@@ -752,7 +752,7 @@ Support depends on the database driver.
 
 ---
 
-### with() · <small>[🗎](../../src/Db/Query.php#L944)</small>
+### with() · <small>[🗎](../../src/Db/Query.php#L1002)</small>
 
 `public function with(string $relation): static`
 
@@ -774,7 +774,7 @@ loaded in a second query by parent IDs.
 
 ---
 
-### toSql() · <small>[🗎](../../src/Db/Query.php#L961)</small>
+### toSql() · <small>[🗎](../../src/Db/Query.php#L1019)</small>
 
 `public function toSql(): string`
 
@@ -791,7 +791,7 @@ Compile and return the SQL without executing the query.
 
 ---
 
-### select() · <small>[🗎](../../src/Db/Query.php#L975)</small>
+### select() · <small>[🗎](../../src/Db/Query.php#L1033)</small>
 
 `public function select(array|string|null $columns = null): Azera\Db\ResultSet|Azera\Orm\JoinedResultSet|string`
 
@@ -815,7 +815,7 @@ Execute the SELECT query, or return its SQL when returnSql is enabled.
 
 ---
 
-### entities() · <small>[🗎](../../src/Db/Query.php#L1070)</small>
+### entities() · <small>[🗎](../../src/Db/Query.php#L1128)</small>
 
 `public function entities(): array`
 
@@ -835,7 +835,7 @@ errors are raised for unknown columns.
 
 ---
 
-### firstEntity() · <small>[🗎](../../src/Db/Query.php#L1102)</small>
+### firstEntity() · <small>[🗎](../../src/Db/Query.php#L1160)</small>
 
 `public function firstEntity(): object|null`
 
@@ -854,7 +854,7 @@ Applies LIMIT 1 and clears the offset on the cloned query.
 
 ---
 
-### fresh() · <small>[🗎](../../src/Db/Query.php#L1124)</small>
+### fresh() · <small>[🗎](../../src/Db/Query.php#L1182)</small>
 
 `public function fresh(bool $fresh = true): static`
 
@@ -878,7 +878,7 @@ or Model::find($id, fresh: true).
 
 ---
 
-### first() · <small>[🗎](../../src/Db/Query.php#L1217)</small>
+### first() · <small>[🗎](../../src/Db/Query.php#L1387)</small>
 
 `public function first(): Azera\Orm\Model|string|null`
 
@@ -899,7 +899,7 @@ queries return the first root entity with its relations.
 
 ---
 
-### insert() · <small>[🗎](../../src/Db/Query.php#L1237)</small>
+### insert() · <small>[🗎](../../src/Db/Query.php#L1407)</small>
 
 `public function insert(array|null $data = null): Azera\Db\ResultSet|array|string|bool`
 
@@ -923,7 +923,7 @@ Execute an INSERT or UPSERT, or return the SQL when requested.
 
 ---
 
-### upsert() · <small>[🗎](../../src/Db/Query.php#L1248)</small>
+### upsert() · <small>[🗎](../../src/Db/Query.php#L1418)</small>
 
 `public function upsert(array|null $data = null): Azera\Db\ResultSet|array|string|bool`
 
@@ -947,7 +947,7 @@ Execute an UPSERT, or return the SQL when requested.
 
 ---
 
-### update() · <small>[🗎](../../src/Db/Query.php#L1287)</small>
+### update() · <small>[🗎](../../src/Db/Query.php#L1457)</small>
 
 `public function update(array|null $data = null): Azera\Db\ResultSet|array|string|int`
 
@@ -971,7 +971,7 @@ Execute an UPDATE, or return the SQL when requested.
 
 ---
 
-### delete() · <small>[🗎](../../src/Db/Query.php#L1317)</small>
+### delete() · <small>[🗎](../../src/Db/Query.php#L1487)</small>
 
 `public function delete(): Azera\Db\ResultSet|array|string|int`
 
@@ -989,7 +989,7 @@ Execute a DELETE.
 
 ---
 
-### truncate() · <small>[🗎](../../src/Db/Query.php#L1342)</small>
+### truncate() · <small>[🗎](../../src/Db/Query.php#L1512)</small>
 
 `public function truncate(): string|int`
 
@@ -1007,7 +1007,7 @@ Execute a TRUNCATE, or return the SQL when requested.
 
 ---
 
-### exists() · <small>[🗎](../../src/Db/Query.php#L1363)</small>
+### exists() · <small>[🗎](../../src/Db/Query.php#L1533)</small>
 
 `public function exists(): string|bool`
 
@@ -1024,7 +1024,7 @@ Check whether any rows match the query.
 
 ---
 
-### count() · <small>[🗎](../../src/Db/Query.php#L1390)</small>
+### count() · <small>[🗎](../../src/Db/Query.php#L1560)</small>
 
 `public function count(): string|int`
 
@@ -1042,7 +1042,7 @@ Count rows matching the query.
 
 ---
 
-### getBindings() · <small>[🗎](../../src/Db/Query.php#L2204)</small>
+### getBindings() · <small>[🗎](../../src/Db/Query.php#L2386)</small>
 
 `public function getBindings(): array`
 
@@ -1055,7 +1055,7 @@ Return bound and subquery parameters.
 
 ---
 
-### paginate() · <small>[🗎](../../src/Db/Query.php#L2216)</small>
+### paginate() · <small>[🗎](../../src/Db/Query.php#L2398)</small>
 
 `public function paginate(int $page = 1, int $pageSize = 30, bool $reverse = false): Azera\Db\Paginator`
 
@@ -1076,7 +1076,7 @@ Create a paginator for this query.
 
 ---
 
-### getRowCount() · <small>[🗎](../../src/Db/Query.php#L2256)</small>
+### getRowCount() · <small>[🗎](../../src/Db/Query.php#L2438)</small>
 
 `public function getRowCount(): int`
 

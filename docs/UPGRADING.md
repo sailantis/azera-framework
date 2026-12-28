@@ -86,6 +86,34 @@ The response owns its cookie jar. Use `$response->cookies()` or
 `$response->addCookie()` instead of moving cookies between jars. `Dispatcher` and
 `Kernel` attach queued cookies automatically, so most applications require no changes.
 
+## `Request::get()` and `Request::setInput()` are removed
+
+`Request::get()` was an alias of `query()`; use `query()` instead:
+
+| Before | After |
+| --- | --- |
+| `$request->get('page')` | `$request->query('page')` |
+| `$request->get()` | `$request->query()` |
+| `$request->setInput('key', $value)` | `$request->setPost('key', $value)` (or `setQuery()`) |
+
+`setInput()` wrote a third bag visible only to `input()`. Write through `setQuery()`
+or `setPost()`, which `input()` merges (POST wins).
+
+## `Response::setStatus()` gained an optional `$body` parameter
+
+The parameter is optional for callers, but a subclass that overrides `setStatus()`
+must accept it too or PHP refuses to load the class:
+
+```php
+// before
+public function setStatus(int $code): static
+
+// after
+public function setStatus(int $code, ?string $body = null): static
+```
+
+`Response::status()` likewise gained an optional `string $body = ''` parameter.
+
 ---
 
 # Upgrading to AOP 0.7

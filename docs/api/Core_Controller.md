@@ -172,8 +172,8 @@ Get the application-wide locale-aware formatting service.
 The pending response for this request.
 
 Sugar over `AppContext::response()`: mutate it to build the response the
-framework will send, or return your own `Response` instead (which then
-wins). Cookies queued here survive either way.
+framework will send. Faster than returning a new `Response` is to mutate
+this one.
 
 **Return value**
 
@@ -182,7 +182,7 @@ wins). Cookies queued here survive either way.
 
 ---
 
-### cookies() · <small>[🗎](../../src/Core/Controller.php#L167)</small>
+### cookies() · <small>[🗎](../../src/Core/Controller.php#L166)</small>
 
 `public function cookies(): Azera\Http\Cookies`
 
@@ -195,7 +195,7 @@ Get the Cookies service from the context for managing cookies.
 
 ---
 
-### resolve() · <small>[🗎](../../src/Core/Controller.php#L179)</small>
+### resolve() · <small>[🗎](../../src/Core/Controller.php#L178)</small>
 
 `public function resolve(string $id): object`
 
@@ -214,7 +214,7 @@ Get a service from the context by class name.
 
 ---
 
-### db() · <small>[🗎](../../src/Core/Controller.php#L187)</small>
+### db() · <small>[🗎](../../src/Core/Controller.php#L186)</small>
 
 `public function db(): Azera\Db\DatabaseManager`
 
@@ -227,7 +227,7 @@ Get the database manager for persistence access.
 
 ---
 
-### cache() · <small>[🗎](../../src/Core/Controller.php#L195)</small>
+### cache() · <small>[🗎](../../src/Core/Controller.php#L194)</small>
 
 `public function cache(): Psr\SimpleCache\CacheInterface`
 
@@ -240,7 +240,7 @@ Get the cache service.
 
 ---
 
-### logger() · <small>[🗎](../../src/Core/Controller.php#L203)</small>
+### logger() · <small>[🗎](../../src/Core/Controller.php#L202)</small>
 
 `public function logger(): Psr\Log\LoggerInterface`
 
@@ -253,7 +253,7 @@ Get the logger.
 
 ---
 
-### events() · <small>[🗎](../../src/Core/Controller.php#L211)</small>
+### events() · <small>[🗎](../../src/Core/Controller.php#L210)</small>
 
 `public function events(): Psr\EventDispatcher\EventDispatcherInterface`
 

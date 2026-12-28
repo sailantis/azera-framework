@@ -49,8 +49,8 @@ Enable or disable ANSI color output explicitly.
 
 `public function setColorDepth(int $depth): void`
 
-Force the terminal's colour depth, e.g. to test down-conversion or to
-correct a wrong auto-detection. Accepts 4 (16 colours), 8 (256 colours)
+Force the terminal's color depth, e.g. to test down-conversion or to
+correct a wrong auto-detection. Accepts 4 (16 colors), 8 (256 colors)
 or 24 (truecolor).
 
 **Parameters**
@@ -83,8 +83,8 @@ Check whether ANSI color output is enabled.
 
 `public function colorDepth(): int`
 
-Number of colours the current terminal can render: 24 (truecolor),
-8 (256-colour palette) or 4 (basic 16 colours). Useful for diagnostics
+Number of colors the current terminal can render: 24 (truecolor),
+8 (256-color palette) or 4 (basic 16 colors). Useful for diagnostics
 in tasks such as `about`.
 
 **Return value**

@@ -7,7 +7,122 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`AppContext::unset()`.** Removes a service registration and its cached
+  instance. A built-in service (e.g. `EventDispatcherInterface`, `LoggerInterface`)
+  falls back to its default definition, so a resident worker can deactivate
+  wiring installed for a period of work without rebuilding the context; any other
+  id is dropped so `has()` is false. `set($id, null)` was not a removal — it
+  registers the id itself as an autowire target, which makes `get()` fail for an
+  interface. Also: `AppContext::set()` docs now state what null means.
+
+- **`Response::status()` takes an optional body.** `Response::status(404, 'Not Found')`
+  creates a status response with that body in one call. Omitting the argument keeps the
+  body empty, as before.
+
+- **`Response::setStatus()` takes an optional body.** `->setStatus(404, 'Not Found')`
+  sets the status and the body in one call, for the common case of a status that
+  carries its own message. Passing a body is exactly `setBody()`, so it drops a
+  file body the same way. Omitting the argument leaves the body untouched, so a
+  middleware that overrides only the status does not discard the body written
+  before it. A status with no body (204, 304, 1xx) still needs
+  `->setStatus(204, '')`: `''` is an empty body, `null` is an omitted argument.
+
+  The parameter is optional but the signature is not backward compatible for
+  **overriding subclasses**: PHP requires an override to accept every parent
+  parameter, so a subclass that declares `setStatus(int $code): static` fails to
+  load against this version. Add the parameter to the override, or drop it.
+  Internal calls through the base class are unaffected.
+
+- **`Request` can rewrite its input bags in place.** `setQuery()`, `setPost()`,
+  `setCookie()` and `setServer()` write a single named value and return `$this`
+  for chaining, and `hasCookie()`/`hasServer()` add existence checks for the two
+  bags that lacked one. A worker adapter or middleware can fill or normalise a
+  value before dispatch without replacing the `Request` object.
+
+  Each setter writes **one** bag: `setQuery()` writes `query()`, `setPost()`
+  writes `post()`. Nothing is mirrored into another bag, so `query()` and
+  `post()` keep meaning what they say. `input()` is the merged view and is
+  invalidated by the two setters that can affect it, then rebuilt on next read.
+  `setCookie()`/`setServer()` do not touch it — cookies and server variables are
+  not part of the merge.
+
+  Every setter takes `string $value`, so only strings are stored: a non-string
+  argument coerces to a string, or raises a `TypeError` when the caller declares
+  `strict_types=1`. Pass the value you want to read back, not a number you
+  expect to get back as a number.
+
+  The input bags are now `protected` instead of `private`, so a subclass that
+  overrides one of these methods can still reach the underlying data.
+
+- **`Console::option()` / `Console::options()`.** The console now holds the
+  options it parses, so a flag is readable without a task instance. Its main use
+  is code that runs between parsing and the action — a middleware reading a
+  global flag — and it is what `Console::instantiateTask()` reads from.
+
+- **`Console::onDispatch()` — a pre-construction hook.** Registers a callback
+  that runs on every dispatch after argv is parsed and before the task is
+  constructed, receiving the parsed options plus the task and action names.
+
+  This fills a gap neither middleware nor interceptors can: both run inside the
+  action pipeline, so the task already exists and its constructor has already
+  read `$this->options`. A listener is the only point where the options exist and
+  the task does not, which makes it the place for global setup driven by a flag
+  (the `--verbosity` / `--silent` case in a project entry point).
+
+  Listeners are skipped for `--help` and for an unknown task, run in registration
+  order, and run before `--context` is applied and before the action name is
+  validated. A listener that must refuse a command throws; the exception
+  propagates out of `process()`.
+
 ### Changed
+
+- **Task constructors now see `$this->options` and `$this->console`.** The
+  options are parsed before the task is constructed, but were assigned
+  afterwards, so a constructor that read `$this->options['model-setup'] ?? $x`
+  silently got `$x` — the flag parsed correctly and never took effect. Tasks are
+  now built with `ReflectionClass::newInstanceWithoutConstructor()`, the two
+  properties are assigned, and only then is the constructor invoked.
+
+  The constructor signature is unchanged (`__construct()`, no parameters), and
+  the failure modes are the ones `new $class()` had: an abstract class still
+  fails, a constructor with required parameters still throws
+  `ArgumentCountError`, and the constructor still runs exactly once (including
+  a subclass `parent::__construct()` call).
+
+  A constructor that assigns `$this->options` or `$this->console` itself is
+  overwritten by the console after construction — the parsed argv and the
+  dispatching console are not a task's to rewrite. Reading them is the point;
+  writing them was never supported.
+
+  **This changes behaviour for existing tasks.** A constructor that read
+  `$this->options` and silently fell back to a default will now honour the flag,
+  which is the fix, but a task whose defaults were tuned around the old
+  behaviour will run differently.
+
+- **`Request::input()` merges GET+POST on first read instead of in the
+  constructor.** The merged bag used to be built eagerly for every request, even
+  ones that never call `input()`. It is now built by `input()` or `hasInput()`
+  on first use (`mergedInput`), and dropped by `setQuery()`/`setPost()` so the
+  next read rebuilds it. Precedence is unchanged and still explicit rather than
+  inherited from `php.ini`: POST wins over GET.
+
+  `input()` is a **read-only** view. Write through `setQuery()`/`setPost()`: an
+  injected request value has to live in one of the two bags, and a separate
+  "input" write would leave `query()`/`post()` disagreeing with `input()`. Any
+  `input()` value that is `null` reads as absent, so it falls back to the
+  `$default` argument, matching how `query()`/`post()` treat `null` and how
+  `hasInput()`/`hasQuery()`/`hasPost()` treat it — all four use `isset()`.
+
+- **BREAKING: `Request::get()` and `Request::setInput()` are removed.** `get()`
+  was a pure alias of `query()` — both read the `$_GET` bag and returned it
+  whole when `$name` was null — and shared its name with `AppContext::get()`,
+  which means something entirely different (service lookup), so a misread was
+  easy to miss. `setInput()` wrote a third bag that only `input()` could see,
+  which made `input()` disagree with both `query()` and `post()`; the setters
+  above cover every case it served. Nothing in the framework called either
+  method; update any application code that did.
 
 - **The outer middleware chain is built once per route instead of once per
   request.** `Dispatcher::buildPipeline()` normalised the global middleware list
@@ -68,9 +183,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`Query::count()` sums every count row the statement returns.** Previously it read
+  only the first value with `fetchColumn()`. A statement yielding several count rows
+  now returns their total.
+
+- **Model-mode field validation resolves qualified fields against the source
+  they name.** `columns()`, `orderBy()` and `groupBy()` stripped the qualifier
+  and checked the field against the query's own model, so a joined column was rejected when the joined model was the one that declared it. Each source
+  registered by `table()`, `from()` and `join()` now records its model, and a
+  qualified field is validated against that model's metadata. A field set
+  before its `join()` is deferred and re-checked at compile time, so chain
+  order does not matter. Qualifiers with no metadata (subquery aliases,
+  literal tables, mapping entries) are not checked, and `Query::raw()` is
+  unaffected. Typo detection is unchanged for the root model and is now
+  precise for joined models — the message names the joined class and alias.
+
 - **Abstract task classes are skipped during discovery.** For example,
   `app/Tasks/BaseTask.php` may match the `*Task.php` suffix and extend `Task`
   while remaining abstract. Discovery now registers only instantiable classes.
+
+- **`ORDER BY` and `GROUP BY` accept a select-list alias.** An alias declared in the
+  query's own `columns()` — `title AS headline` or `Sql::raw('COUNT(*)')->as('n')` —
+  is accepted by `orderBy()` and `groupBy()` in model mode instead of being rejected
+  as an unknown field. An alias from another query is still rejected.
+
+- **`Console` parameter coercion accepts scientific notation.** With
+  `setCoerceParams(true)`, `1e3` now coerces to `float` rather than staying a string.
+  Leading-zero tokens such as `0123` remain strings.
 
 - **Composer root and PSR-4 caches are scoped to each `Console` instance.**
   They were previously stored in method-level static variables shared by all

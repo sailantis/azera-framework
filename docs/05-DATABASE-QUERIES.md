@@ -231,6 +231,41 @@ $results = Query::raw()->table('users', 'u')
 
 Bind parameters from the subquery are automatically propagated to the parent query — you never need to merge them manually.
 
+### Joined columns validate against the joined model
+
+In model mode, `columns()`, `orderBy()` and `groupBy()` check every field
+against ORM metadata. A **qualified** field is checked against the model
+behind its qualifier, not the query's own model — so a joined column is valid
+as long as the *joined* model declares it:
+
+```php
+$rows = Post::query('p')
+    ->columns(['p.title', 'u.username AS author'])   // u.* → User metadata
+    ->join(User::class, 'u', 'u.id = p.user_id')
+    ->orderBy(['u.username DESC'])
+    ->select();
+```
+
+A table-qualified star (`p.*`, `u.*`) selects every column of that source and
+passes validation in model mode.
+
+Order does not matter: a field set before its `join()` is checked when the
+statement is compiled, once every source is known. A qualifier the query never
+declares (a subquery alias, a literal table, a mapping entry) carries no
+metadata to check, so it passes through — as does `Query::raw()`, which has no
+metadata at all.
+
+An alias declared in the select list is valid in `ORDER BY` and `GROUP BY`, so
+a computed column can be sorted or grouped by its name:
+
+```php
+$rows = Post::query('p')
+    ->columns(['p.title AS headline', \Azera\Db\Sql::raw('COUNT(*)')->as('n')])
+    ->groupBy('headline')
+    ->orderBy('n DESC')
+    ->select();
+```
+
 ## INSERT / UPSERT / UPDATE / DELETE
 
 INSERT returns the new ID, UPDATE and DELETE return affected row counts.

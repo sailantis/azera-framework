@@ -107,7 +107,40 @@ Return the currently registered global task help text, or null if none is set.
 
 ---
 
-### singleActionMethod() · <small>[🗎](../../src/Cli/Console.php#L169)</small>
+### options() · <small>[🗎](../../src/Cli/Console.php#L156)</small>
+
+`public function options(): array`
+
+Every option parsed from argv for the action being dispatched.
+
+**Return value**
+
+- Type: `array`
+
+
+---
+
+### option() · <small>[🗎](../../src/Cli/Console.php#L167)</small>
+
+`public function option(string $key, mixed $default = null): mixed`
+
+A single parsed option, with an optional default.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$key` | string | - | The option name (without leading dashes). |
+| `$default` | mixed | `null` | Returned when the option was not given. |
+
+**Return value**
+
+- Type: `mixed`
+
+
+---
+
+### singleActionMethod() · <small>[🗎](../../src/Cli/Console.php#L202)</small>
 
 `public function singleActionMethod(string $class): string|null`
 
@@ -128,7 +161,7 @@ public dispatchable action, or null when the task has 0 or 2+ actions.
 
 ---
 
-### clearTasks() · <small>[🗎](../../src/Cli/Console.php#L176)</small>
+### clearTasks() · <small>[🗎](../../src/Cli/Console.php#L209)</small>
 
 `public function clearTasks(): void`
 
@@ -141,7 +174,7 @@ Remove all registered tasks. Useful if you don't want to expose system tasks.
 
 ---
 
-### addMiddleware() · <small>[🗎](../../src/Cli/Console.php#L189)</small>
+### addMiddleware() · <small>[🗎](../../src/Cli/Console.php#L222)</small>
 
 `public function addMiddleware(mixed $middleware): void`
 
@@ -163,7 +196,53 @@ string, an array [class, args], or a closure factory.
 
 ---
 
-### shouldCoerceParams() · <small>[🗎](../../src/Cli/Console.php#L207)</small>
+### onDispatch() · <small>[🗎](../../src/Cli/Console.php#L267)</small>
+
+`public function onDispatch(callable $listener): void`
+
+Register a callback that runs on every dispatch, after the command line has been
+parsed and **before the task is constructed**.
+
+This is the only point at which the options exist but the task does not, which
+makes it the only place that can act on a global flag before a task constructor
+reads it. A middleware cannot: it runs inside the action pipeline, so the task
+has already been constructed (and may already have read `$this->options`).
+
+```php
+$console->onDispatch(function (array $options, string $task, ?string $action): void {
+    if (!empty($options['silent'])) {
+        // …quiet the output sink before anything writes
+    }
+});
+```
+
+The callback receives the parsed options — the same array the task will get as
+`$this->options` — plus the resolved task and action names, both as typed on the
+command line (`sync-all`, not `syncAllAction`).
+
+A listener is skipped for `--help` and for a task that does not exist: neither
+reaches a task, so there is nothing to configure. It runs before the action name
+is validated, so a listener sees an unknown action exactly as the user typed it.
+
+Listeners run in registration order and are not called to return anything. A
+listener that needs to refuse the command should throw; the exception propagates
+out of `process()` the way an error from dispatch always has, rather than being
+swallowed into a zero exit status.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$listener` | callable | - |  |
+
+**Return value**
+
+- Type: `void`
+
+
+---
+
+### shouldCoerceParams() · <small>[🗎](../../src/Cli/Console.php#L297)</small>
 
 `public function shouldCoerceParams(): bool`
 
@@ -181,7 +260,7 @@ to the action method.
 
 ---
 
-### setCoerceParams() · <small>[🗎](../../src/Cli/Console.php#L217)</small>
+### setCoerceParams() · <small>[🗎](../../src/Cli/Console.php#L307)</small>
 
 `public function setCoerceParams(bool $coerceParams): void`
 
@@ -200,7 +279,7 @@ Enable or disable automatic parameter type coercion.
 
 ---
 
-### activatedContexts() · <small>[🗎](../../src/Cli/Console.php#L282)</small>
+### activatedContexts() · <small>[🗎](../../src/Cli/Console.php#L372)</small>
 
 `public function activatedContexts(): array`
 
@@ -213,7 +292,7 @@ The context groups this command line activated, in activation order.
 
 ---
 
-### process() · <small>[🗎](../../src/Cli/Console.php#L312)</small>
+### process() · <small>[🗎](../../src/Cli/Console.php#L402)</small>
 
 `public function process(array $argv): void`
 
@@ -250,7 +329,7 @@ $this->options('global.<name>') or via the merged $task->options array.
 
 ---
 
-### coerceParam() · <small>[🗎](../../src/Cli/Console.php#L710)</small>
+### coerceParam() · <small>[🗎](../../src/Cli/Console.php#L883)</small>
 
 `public function coerceParam(string $param): string|int|float|bool|null`
 
@@ -295,8 +374,8 @@ Enable or disable ANSI color output explicitly.
 
 `public function setColorDepth(int $depth): void`
 
-Force the terminal's colour depth, e.g. to test down-conversion or to
-correct a wrong auto-detection. Accepts 4 (16 colours), 8 (256 colours)
+Force the terminal's color depth, e.g. to test down-conversion or to
+correct a wrong auto-detection. Accepts 4 (16 colors), 8 (256 colors)
 or 24 (truecolor).
 
 **Parameters**
@@ -329,8 +408,8 @@ Check whether ANSI color output is enabled.
 
 `public function colorDepth(): int`
 
-Number of colours the current terminal can render: 24 (truecolor),
-8 (256-colour palette) or 4 (basic 16 colours). Useful for diagnostics
+Number of colors the current terminal can render: 24 (truecolor),
+8 (256-color palette) or 4 (basic 16 colors). Useful for diagnostics
 in tasks such as `about`.
 
 **Return value**

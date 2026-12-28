@@ -339,7 +339,20 @@ Add alias to this expression (returns aliased node)
 
 ---
 
-### getBindParams() · <small>[🗎](../../src/Db/Sql.php#L260)</small>
+### getAlias() · <small>[🗎](../../src/Db/Sql.php#L259)</small>
+
+`public function getAlias(): string|null`
+
+Return the alias set with `as()`, or null when unaliased.
+
+**Return value**
+
+- Type: `string`|`null`
+
+
+---
+
+### getBindParams() · <small>[🗎](../../src/Db/Sql.php#L268)</small>
 
 `public function getBindParams(): array`
 
@@ -353,7 +366,7 @@ Get bind parameters associated with this node
 
 ---
 
-### toSql() · <small>[🗎](../../src/Db/Sql.php#L330)</small>
+### toSql() · <small>[🗎](../../src/Db/Sql.php#L338)</small>
 
 `public function toSql(string $driver, callable $serialize, callable|null $protectIdentifier = null): string`
 
@@ -375,7 +388,7 @@ Serialize node to SQL string
 
 ---
 
-### __toString() · <small>[🗎](../../src/Db/Sql.php#L495)</small>
+### __toString() · <small>[🗎](../../src/Db/Sql.php#L503)</small>
 
 `public function __toString(): string`
 

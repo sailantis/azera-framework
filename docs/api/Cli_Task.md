@@ -14,7 +14,7 @@ are automatically discoverable by [`Console`](Cli_Console.md).
 
 ## Public methods
 
-### setExitCode() · <small>[🗎](../../src/Cli/Task.php#L36)</small>
+### setExitCode() · <small>[🗎](../../src/Cli/Task.php#L44)</small>
 
 `public function setExitCode(int $code): void`
 
@@ -36,7 +36,7 @@ action — a task that reports several failures should set it last.
 
 ---
 
-### getExitCode() · <small>[🗎](../../src/Cli/Task.php#L42)</small>
+### getExitCode() · <small>[🗎](../../src/Cli/Task.php#L50)</small>
 
 `public function getExitCode(): int`
 
@@ -49,7 +49,7 @@ The exit status this task is asking for.
 
 ---
 
-### write() · <small>[🗎](../../src/Cli/Task.php#L58)</small>
+### write() · <small>[🗎](../../src/Cli/Task.php#L66)</small>
 
 `public function write(string $text = ''): void`
 
@@ -68,7 +68,7 @@ Write text without a newline.
 
 ---
 
-### writeln() · <small>[🗎](../../src/Cli/Task.php#L64)</small>
+### writeln() · <small>[🗎](../../src/Cli/Task.php#L72)</small>
 
 `public function writeln(string $text = ''): void`
 
@@ -87,7 +87,7 @@ Write a line of text with a newline.
 
 ---
 
-### stderr() · <small>[🗎](../../src/Cli/Task.php#L70)</small>
+### stderr() · <small>[🗎](../../src/Cli/Task.php#L78)</small>
 
 `public function stderr(string $text = ''): void`
 
@@ -106,7 +106,7 @@ Write to STDERR without a newline.
 
 ---
 
-### stderrln() · <small>[🗎](../../src/Cli/Task.php#L76)</small>
+### stderrln() · <small>[🗎](../../src/Cli/Task.php#L84)</small>
 
 `public function stderrln(string $text = ''): void`
 
@@ -125,7 +125,7 @@ Write to STDERR with a newline.
 
 ---
 
-### stdout() · <small>[🗎](../../src/Cli/Task.php#L82)</small>
+### stdout() · <small>[🗎](../../src/Cli/Task.php#L90)</small>
 
 `public function stdout(string $text = ''): void`
 
@@ -144,7 +144,7 @@ Write to STDOUT without a newline.
 
 ---
 
-### stdoutln() · <small>[🗎](../../src/Cli/Task.php#L88)</small>
+### stdoutln() · <small>[🗎](../../src/Cli/Task.php#L96)</small>
 
 `public function stdoutln(string $text = ''): void`
 
@@ -163,7 +163,7 @@ Write to STDOUT with a newline.
 
 ---
 
-### line() · <small>[🗎](../../src/Cli/Task.php#L94)</small>
+### line() · <small>[🗎](../../src/Cli/Task.php#L102)</small>
 
 `public function line(string $text): void`
 
@@ -182,7 +182,7 @@ Plain message with no styling. Newline is appended.
 
 ---
 
-### info() · <small>[🗎](../../src/Cli/Task.php#L100)</small>
+### info() · <small>[🗎](../../src/Cli/Task.php#L108)</small>
 
 `public function info(string $text): void`
 
@@ -201,7 +201,7 @@ Informational message (cyan). Newline is appended.
 
 ---
 
-### success() · <small>[🗎](../../src/Cli/Task.php#L106)</small>
+### success() · <small>[🗎](../../src/Cli/Task.php#L114)</small>
 
 `public function success(string $text): void`
 
@@ -220,7 +220,7 @@ Success message (green). Newline is appended.
 
 ---
 
-### warn() · <small>[🗎](../../src/Cli/Task.php#L112)</small>
+### warn() · <small>[🗎](../../src/Cli/Task.php#L120)</small>
 
 `public function warn(string $text): void`
 
@@ -239,7 +239,7 @@ Warning message (yellow). Newline is appended.
 
 ---
 
-### error() · <small>[🗎](../../src/Cli/Task.php#L118)</small>
+### error() · <small>[🗎](../../src/Cli/Task.php#L126)</small>
 
 `public function error(string $text): void`
 
@@ -258,7 +258,7 @@ Error message (white on red) to STDERR. Newline is appended.
 
 ---
 
-### muted() · <small>[🗎](../../src/Cli/Task.php#L124)</small>
+### muted() · <small>[🗎](../../src/Cli/Task.php#L132)</small>
 
 `public function muted(string $text): void`
 
@@ -277,7 +277,7 @@ Muted / dimmed text (gray). Newline is appended.
 
 ---
 
-### option() · <small>[🗎](../../src/Cli/Task.php#L150)</small>
+### option() · <small>[🗎](../../src/Cli/Task.php#L158)</small>
 
 `public function option(string $key, mixed $default = null): mixed`
 
@@ -298,7 +298,7 @@ Retrieve a parsed option value by key, with an optional default.
 
 ---
 
-### context() · <small>[🗎](../../src/Cli/Task.php#L159)</small>
+### context() · <small>[🗎](../../src/Cli/Task.php#L167)</small>
 
 `public function context(): Azera\AppContext`
 
@@ -311,7 +311,7 @@ Get the current AppContext instance. Useful for accessing services.
 
 ---
 
-### getMiddlewares() · <small>[🗎](../../src/Cli/Task.php#L211)</small>
+### getMiddlewares() · <small>[🗎](../../src/Cli/Task.php#L219)</small>
 
 `public function getMiddlewares(): array`
 
@@ -325,7 +325,7 @@ middleware pipeline when dispatching an action.
 
 ---
 
-### getActionMiddlewares() · <small>[🗎](../../src/Cli/Task.php#L222)</small>
+### getActionMiddlewares() · <small>[🗎](../../src/Cli/Task.php#L230)</small>
 
 `public function getActionMiddlewares(string $action): array`
 
@@ -345,7 +345,7 @@ the middleware pipeline when dispatching an action.
 
 ---
 
-### getInterceptors() · <small>[🗎](../../src/Cli/Task.php#L232)</small>
+### getInterceptors() · <small>[🗎](../../src/Cli/Task.php#L240)</small>
 
 `public function getInterceptors(): array`
 

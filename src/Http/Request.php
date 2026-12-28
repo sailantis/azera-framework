@@ -5,23 +5,33 @@ namespace Azera\Http;
 use RuntimeException;
 
 /**
- * Class Request
  * A simple HTTP request handler that abstracts away PHP's superglobals and provides convenient methods to access request data.
  * It also handles method overrides, proxy headers, content negotiation, and file uploads in a consistent way.
  */
 class Request
 {
-    private array $server;
-    private array $get;
-    private array $post;
-    private array $files;
-    private array $cookies;
-    private ?string $rawBody = null;
-    private bool $trustProxyHeaders;
-    private array $request;
+    /** @var array<string, string> */
+    protected array $server;
+
+    /** @var array<string, string> */
+    protected array $get;
+
+    /** @var array<string, string> */
+    protected array $post;
+
+    /** @var array<string, UploadedFile>|array<string, array>|array<string, string> */
+    protected array $files;
+
+    /** @var array<string, string> */
+    protected array $cookies;
+    protected ?string $rawBody = null;
+    protected bool $trustProxyHeaders;
+
+    /** @var ?array<string, string> */
+    protected ?array $mergedInput = null;
 
     /** @var array<string, UploadedFile>|null */
-    private ?array $normalizedFiles = null;
+    protected ?array $normalizedFiles = null;
 
     public function __construct(
         ?array $server = null,
@@ -37,8 +47,6 @@ class Request
         $this->files             = $files ?? $_FILES;
         $this->trustProxyHeaders = $trustProxyHeaders;
         $this->cookies           = $cookies ?? $_COOKIE;
-        // GET < POST (explicit order, independent of php.ini)
-        $this->request = [...$this->get, ...$this->post];
     }
 
     /**
@@ -96,47 +104,29 @@ class Request
     }
 
     /**
-     * Get an input parameter from the request (POST takes precedence over GET)
-     * @param ?string $name
-     * @param mixed $default
-     * @return mixed
-     */
-    public function input(?string $name = null, mixed $default = null): mixed
-    {
-        if ($name === null) {
-            return $this->request;
-        }
-        return $this->request[$name] ?? $default;
-    }
-
-    /**
      * Get a query parameter from the request
      * @param ?string $name
      * @param mixed $default
      * @return mixed
-     * @see get() for the same functionality
      */
     public function query(?string $name = null, mixed $default = null): mixed
     {
-        if ($name === null) {
-            return $this->get;
-        }
-        return $this->get[$name] ?? $default;
+        return ($name === null)
+            ? $this->get
+            : $this->get[$name] ?? $default;
     }
 
     /**
-     * Get a query parameter from the request
-     * @param ?string $name
-     * @param mixed $default
-     * @return mixed
-     * @see query() for the same functionality
+     * Set a query parameter for the request.
+     * @param string $name
+     * @param string $value
+     * @return static
      */
-    public function get(?string $name = null, mixed $default = null): mixed
+    public function setQuery(string $name, string $value): static
     {
-        if ($name === null) {
-            return $this->get;
-        }
-        return $this->get[$name] ?? $default;
+        $this->get[$name]  = $value;
+        $this->mergedInput = null;
+        return $this;
     }
 
     /**
@@ -147,10 +137,37 @@ class Request
      */
     public function post(?string $name = null, mixed $default = null): mixed
     {
-        if ($name === null) {
-            return $this->post;
-        }
-        return $this->post[$name] ?? $default;
+        return ($name === null)
+            ? $this->post
+            : $this->post[$name] ?? $default;
+    }
+
+    /**
+     * Set a POST parameter for the request.
+     * @param string $name
+     * @param string $value
+     * @return static
+     */
+    public function setPost(string $name, string $value): static
+    {
+        $this->post[$name] = $value;
+        $this->mergedInput = null;
+        return $this;
+    }
+
+    /**
+     * Get an input parameter from the request (POST takes precedence over GET)
+     * @param ?string $name
+     * @param mixed $default
+     * @return mixed
+     */
+    public function input(?string $name = null, mixed $default = null): mixed
+    {
+        // GET < POST (explicit order, independent of php.ini)
+        $this->mergedInput ??= [...$this->get, ...$this->post];
+        return ($name === null)
+            ? $this->mergedInput
+            : $this->mergedInput[$name] ?? $default;
     }
 
     /**
@@ -177,6 +194,18 @@ class Request
     }
 
     /**
+     * Set a cookie for the request.
+     * @param string $name
+     * @param string $value
+     * @return static
+     */
+    public function setCookie(string $name, string $value): static
+    {
+        $this->cookies[$name] = $value;
+        return $this;
+    }
+
+    /**
      * Cached mapping from header names to CGI `$_SERVER` keys. Request-independent,
      * so the cache is shared across instances.
      *
@@ -196,6 +225,18 @@ class Request
             return $this->server;
         }
         return $this->server[$name] ?? $default;
+    }
+
+    /**
+     * Set a server variable for the request.
+     * @param string $name
+     * @param string $value
+     * @return static
+     */
+    public function setServer(string $name, string $value): static
+    {
+        $this->server[$name] = $value;
+        return $this;
     }
 
     /** Get a request header value (case-insensitive). */
@@ -221,19 +262,55 @@ class Request
     // -------------------------
     // Has checks
     // -------------------------
+    /**
+     * Check if a query parameter exists.
+     * @param string $name
+     * @return bool
+     */
     public function hasInput(string $name): bool
     {
-        return isset($this->request[$name]);
+        $this->mergedInput ??= [...$this->get, ...$this->post];
+        return isset($this->mergedInput[$name]);
     }
 
+    /**
+     * Check if a query parameter exists.
+     * @param string $name
+     * @return bool
+     */
     public function hasQuery(string $name): bool
     {
         return isset($this->get[$name]);
     }
 
+    /**
+     * Check if a POST parameter exists.
+     * @param string $name
+     * @return bool
+     */
     public function hasPost(string $name): bool
     {
         return isset($this->post[$name]);
+    }
+
+    /**
+     * Check if a cookie exists.
+     * @param string $name
+     * @return bool
+     */
+    public function hasCookie(string $name): bool
+    {
+        return isset($this->cookies[$name]);
+    }
+
+    /**
+     * Check if a server variable exists.
+     * @param string $name
+     * @return bool
+     */
+    public function hasServer(string $name): bool
+    {
+        return isset($this->server[$name]);
     }
 
     /**

@@ -254,6 +254,14 @@ class Sql
     }
 
     /**
+     * Return the alias set with {@see as()}, or null when unaliased.
+     */
+    public function getAlias(): ?string
+    {
+        return $this->alias;
+    }
+
+    /**
      * Get bind parameters associated with this node
      * @return array Associative array of bind parameters
      */

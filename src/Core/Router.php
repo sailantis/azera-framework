@@ -634,14 +634,14 @@ class Router
 
     /**
      * Add group of middleware to be applied to all routes defined within the group. When a callback is supplied, the middleware groups are scoped to that callback and the router restores the previous stack afterward. When omitted, the middleware stays on the active stack for subsequent routes.
-      *
-      * @param string|array $name Middleware group name (e.g., "auth")
-      * @param callable|null $callback Optional callback that receives the router instance to define routes within the group
-      * @return static For method chaining
-      *
-      * @example
-      * $router->middleware('auth');
-      * $router->add('GET', '/admin/dashboard', 'Admin::dashboard');
+     *
+     * @param string|array $name Middleware group name (e.g., "auth")
+     * @param callable|null $callback Optional callback that receives the router instance to define routes within the group
+     * @return static For method chaining
+     *
+     * @example
+     * $router->middleware('auth');
+     * $router->add('GET', '/admin/dashboard', 'Admin::dashboard');
      */
     public function middleware(string|array $name, ?callable $callback = null): static
     {
@@ -1192,7 +1192,7 @@ class Router
             $parts   = $path === '' ? [''] : explode('/', $path);
             $subject = $path;
         } else {
-            $u = $this->prepare($uri);
+            $u = $this->prepare($uri, true);
 
             // `staticKey` is the decoded form, so a route registered as "/a b" is
             // reachable as "/a%20b". Null means a decoded segment contains a
@@ -1256,12 +1256,12 @@ class Router
      *
      * @return array{path: string, staticKey: ?string, parts: list<string>, subject: ?string}
      */
-    private function prepare(string $uri): array
+    private function prepare(string $uri, $checked = false): array
     {
         $path = trim($uri, '/');
 
         // A URI with no "%" needs no decoding at all, which is the common case.
-        if (!str_contains($path, '%')) {
+        if (!$checked && !str_contains($path, '%')) {
             return [
                 'path'      => $path,
                 'staticKey' => '/' . $path,
@@ -2201,20 +2201,21 @@ class Router
         // plus `__cache`; eleven is a hand-built state without the envelope.
         $shape = \count($state);
 
-        if (($shape === 12 || $shape === 11)
-            && isset(
-                $state['__cache'],
-                $state['static'],
-                $state['groups'],
-                $state['namedRoutes'],
-                $state['middlewareGroupStack'],
-                $state['prefixGroupStack'],
-                $state['namespaceGroupStack'],
-                $state['controllerGroupStack'],
-                $state['lastAddedTokens'],
-                $state['autoOptions'],
-                $state['unsortedBuckets'],
-            )
+        if (
+            ($shape === 12 || $shape === 11)
+                && isset(
+                    $state['__cache'],
+                    $state['static'],
+                    $state['groups'],
+                    $state['namedRoutes'],
+                    $state['middlewareGroupStack'],
+                    $state['prefixGroupStack'],
+                    $state['namespaceGroupStack'],
+                    $state['controllerGroupStack'],
+                    $state['lastAddedTokens'],
+                    $state['autoOptions'],
+                    $state['unsortedBuckets']
+                )
         ) {
             $this->static               = $state['static'];
             $this->groups               = $state['groups'];

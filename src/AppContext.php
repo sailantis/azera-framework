@@ -24,7 +24,7 @@ use Azera\Db\Resolver\TableResolver;
 use Azera\Event\NullEventDispatcher;
 use Azera\Http\Cookies;
 use Azera\Http\Flash;
-use Azera\Http\Request as HttpRequest;
+use Azera\Http\Request;
 use Azera\Http\Response;
 use Azera\Http\Session;
 use Azera\Lifecycle\RequestScoped;
@@ -77,7 +77,7 @@ class AppContext
             ErrorHandlerInterface::class    => static fn() => new PlainErrorHandler(),
             EventDispatcherInterface::class => static fn() => new NullEventDispatcher(),
             Heap::class                     => static fn() => new Heap(),
-            HttpRequest::class              => static fn() => new HttpRequest(),
+            Request::class                  => static fn() => new Request(),
             LoggerInterface::class          => static fn() => new NullLogger(),
             NotFoundHandlerInterface::class => static fn() => new PlainNotFoundHandler(),
             Router::class                   => static fn() => new Router(),
@@ -92,7 +92,7 @@ class AppContext
         ];
 
         // Only these read $this, so only these have to be built per context.
-        $this->serviceDefinitions = [
+        $this->defaultDefinitions = $this->serviceDefinitions = [
             AppContext::class    => fn() => $this,
             Cookies::class       => fn() => new Cookies($this->request()),
             Response::class      => fn() => new Response(200, [], '', $this->cookies()),
@@ -107,6 +107,15 @@ class AppContext
             Intl::class => fn() => (new Intl())->useTranslator($this->translator()),
         ] + self::$sharedDefinitions;
     }
+
+    /**
+     * Definitions the context started with. {@see unset()} restores these, so
+     * removing an override brings the built-in default back instead of leaving
+     * the id unregistered.
+     *
+     * @var array<string, mixed>
+     */
+    protected array $defaultDefinitions;
 
     protected array $serviceDefinitions;
 
@@ -155,25 +164,25 @@ class AppContext
     // --- Lazy Services ---
 
     /**
-     * Get the HttpRequest instance, resolved through the DI container.
+     * Get the Request instance, resolved through the DI container.
      *
-     * @return HttpRequest The HttpRequest instance.
+     * @return Request The Request instance.
      */
-    public function request(): HttpRequest
+    public function request(): Request
     {
-        return $this->serviceInstances[HttpRequest::class]
-            ?? $this->get(HttpRequest::class);
+        return $this->serviceInstances[Request::class]
+            ?? $this->get(Request::class);
     }
 
     /**
-     * Set the current HttpRequest instance.
+     * Set the current Request instance.
      *
-     * @param HttpRequest $request The request to set.
+     * @param Request $request The request to set.
      * @return static
      */
-    public function setRequest(HttpRequest $request): static
+    public function setRequest(Request $request): static
     {
-        $this->serviceInstances[HttpRequest::class] = $request;
+        $this->serviceInstances[Request::class] = $request;
         return $this;
     }
 
@@ -833,7 +842,7 @@ class AppContext
         // fresh instances on the next request. The RequestScoped loop below
         // also covers the ORM Heap and EntityManager: both implement
         // RequestScoped and live in serviceInstances like every other service.
-        unset($this->serviceInstances[HttpRequest::class]);
+        unset($this->serviceInstances[Request::class]);
         unset($this->serviceInstances[Session::class]);
         unset($this->serviceInstances[Cookies::class]);
         unset($this->serviceInstances[Flash::class]);
@@ -857,6 +866,10 @@ class AppContext
      *
      * Registered callables are treated as zero-argument factories. They are invoked on
      * first resolution and their returned object is cached for subsequent lookups.
+     *
+     * A null (or omitted) `$service` registers the id itself, which `get()` reads
+     * as "autowire this class". To remove a registration and fall back to the
+     * built-in default, use {@see unset()}.
      *
      * @param string          $id      The identifier for the service (usually the class name).
      * @param callable|object|null $service Optional service instance or zero-argument factory to register.
@@ -896,6 +909,28 @@ class AppContext
     {
         $this->serviceDefinitions[$id] = $factory;
         unset($this->serviceInstances[$id]);
+    }
+
+    /**
+     * Remove a service registration and its cached instance.
+     *
+     * The counterpart of {@see set()}/{@see setLazy()}: a listener or
+     * interceptor wired for a period of work can be deactivated again without
+     * rebuilding the context.
+     * A built-in service falls back to its default definition; any other id is
+     * dropped, so `has()` is false and `get()` throws or autowires the class.
+     *
+     * @param string $id The identifier of the service to remove.
+     */
+    public function unset(string $id): void
+    {
+        unset($this->serviceInstances[$id]);
+
+        if (isset($this->defaultDefinitions[$id])) {
+            $this->serviceDefinitions[$id] = $this->defaultDefinitions[$id];
+        } else {
+            unset($this->serviceDefinitions[$id]);
+        }
     }
 
     /**

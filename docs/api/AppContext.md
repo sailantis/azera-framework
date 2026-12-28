@@ -20,7 +20,7 @@ request-scoped services, critical services, and the service container.
 
 ---
 
-### instance() · <small>[🗎](../../src/AppContext.php#L128)</small>
+### instance() · <small>[🗎](../../src/AppContext.php#L137)</small>
 
 `public static function instance(): static`
 
@@ -33,7 +33,7 @@ Get/create shared singleton instance
 
 ---
 
-### setInstance() · <small>[🗎](../../src/AppContext.php#L137)</small>
+### setInstance() · <small>[🗎](../../src/AppContext.php#L146)</small>
 
 `public static function setInstance(Azera\AppContext $instance): void`
 
@@ -52,7 +52,7 @@ Set the shared singleton instance (e.g. for testing or multi-context scenarios).
 
 ---
 
-### reset() · <small>[🗎](../../src/AppContext.php#L150)</small>
+### reset() · <small>[🗎](../../src/AppContext.php#L159)</small>
 
 `public static function reset(): void`
 
@@ -70,25 +70,25 @@ a previous test having called `setInstance()`. After this, the next
 
 ---
 
-### request() · <small>[🗎](../../src/AppContext.php#L162)</small>
+### request() · <small>[🗎](../../src/AppContext.php#L171)</small>
 
 `public function request(): Azera\Http\Request`
 
-Get the HttpRequest instance, resolved through the DI container.
+Get the Request instance, resolved through the DI container.
 
 **Return value**
 
 - Type: [Request](Http_Request.md)
-- Description: The HttpRequest instance.
+- Description: The Request instance.
 
 
 ---
 
-### setRequest() · <small>[🗎](../../src/AppContext.php#L174)</small>
+### setRequest() · <small>[🗎](../../src/AppContext.php#L183)</small>
 
 `public function setRequest(Azera\Http\Request $request): static`
 
-Set the current HttpRequest instance.
+Set the current Request instance.
 
 **Parameters**
 
@@ -103,7 +103,7 @@ Set the current HttpRequest instance.
 
 ---
 
-### response() · <small>[🗎](../../src/AppContext.php#L195)</small>
+### response() · <small>[🗎](../../src/AppContext.php#L204)</small>
 
 `public function response(): Azera\Http\Response`
 
@@ -127,7 +127,7 @@ either lands on the same response.
 
 ---
 
-### setResponse() · <small>[🗎](../../src/AppContext.php#L212)</small>
+### setResponse() · <small>[🗎](../../src/AppContext.php#L221)</small>
 
 `public function setResponse(Azera\Http\Response $response): static`
 
@@ -151,7 +151,7 @@ response carries becomes the one `cookies()` hands out.
 
 ---
 
-### finalizeResponse() · <small>[🗎](../../src/AppContext.php#L235)</small>
+### finalizeResponse() · <small>[🗎](../../src/AppContext.php#L244)</small>
 
 `public function finalizeResponse(Azera\Http\Response|null $response): Azera\Http\Response`
 
@@ -173,7 +173,7 @@ Merges any queued cookies into the response and ensures a response is returned.
 
 ---
 
-### view() · <small>[🗎](../../src/AppContext.php#L270)</small>
+### view() · <small>[🗎](../../src/AppContext.php#L279)</small>
 
 `public function view(): Azera\Core\ViewEngine`
 
@@ -197,7 +197,7 @@ is what triggers the engine build and its class autoload cost.
 
 ---
 
-### setView() · <small>[🗎](../../src/AppContext.php#L288)</small>
+### setView() · <small>[🗎](../../src/AppContext.php#L297)</small>
 
 `public function setView(Azera\Core\ViewEngine $engine): static`
 
@@ -222,7 +222,7 @@ cached instance, so the factory applies on the next resolution.
 
 ---
 
-### translator() · <small>[🗎](../../src/AppContext.php#L314)</small>
+### translator() · <small>[🗎](../../src/AppContext.php#L323)</small>
 
 `public function translator(): Azera\Localization\Translator`
 
@@ -252,7 +252,7 @@ and domain scopes after every request in a resident worker.
 
 ---
 
-### intl() · <small>[🗎](../../src/AppContext.php#L337)</small>
+### intl() · <small>[🗎](../../src/AppContext.php#L346)</small>
 
 `public function intl(): Azera\Localization\Intl`
 
@@ -279,7 +279,7 @@ degrades (fewer locale conventions) but never fails.
 
 ---
 
-### cookies() · <small>[🗎](../../src/AppContext.php#L354)</small>
+### cookies() · <small>[🗎](../../src/AppContext.php#L363)</small>
 
 `public function cookies(): Azera\Http\Cookies`
 
@@ -299,7 +299,7 @@ queued a cookie and returned nothing still maps to the default 204.
 
 ---
 
-### heap() · <small>[🗎](../../src/AppContext.php#L370)</small>
+### heap() · <small>[🗎](../../src/AppContext.php#L379)</small>
 
 `public function heap(): Azera\Orm\Heap`
 
@@ -320,7 +320,7 @@ across requests/tenants).
 
 ---
 
-### entityManager() · <small>[🗎](../../src/AppContext.php#L384)</small>
+### entityManager() · <small>[🗎](../../src/AppContext.php#L393)</small>
 
 `public function entityManager(): Azera\Orm\EntityManager`
 
@@ -338,7 +338,7 @@ persist() schedules, flush() executes in one transaction. Wiped by
 
 ---
 
-### dbManager() · <small>[🗎](../../src/AppContext.php#L393)</small>
+### dbManager() · <small>[🗎](../../src/AppContext.php#L402)</small>
 
 `public function dbManager(): Azera\Db\DatabaseManager`
 
@@ -351,7 +351,7 @@ Get the DatabaseManager instance, resolved through the DI container.
 
 ---
 
-### router() · <small>[🗎](../../src/AppContext.php#L404)</small>
+### router() · <small>[🗎](../../src/AppContext.php#L413)</small>
 
 `public function router(): Azera\Core\Router`
 
@@ -365,7 +365,7 @@ Get the Router instance, resolved through the DI container.
 
 ---
 
-### dispatcher() · <small>[🗎](../../src/AppContext.php#L415)</small>
+### dispatcher() · <small>[🗎](../../src/AppContext.php#L424)</small>
 
 `public function dispatcher(): Azera\Core\Dispatcher`
 
@@ -379,7 +379,7 @@ Get the Dispatcher instance, resolved through the DI container.
 
 ---
 
-### kernel() · <small>[🗎](../../src/AppContext.php#L435)</small>
+### kernel() · <small>[🗎](../../src/AppContext.php#L444)</small>
 
 `public function kernel(): Azera\Core\Kernel`
 
@@ -402,7 +402,7 @@ every call, so a request-scoped reset is visible to it without a rebuild.
 
 ---
 
-### logger() · <small>[🗎](../../src/AppContext.php#L447)</small>
+### logger() · <small>[🗎](../../src/AppContext.php#L456)</small>
 
 `public function logger(): Psr\Log\LoggerInterface`
 
@@ -417,7 +417,7 @@ null-checks. Register a real logger via `set(LoggerInterface::class, ...)`.
 
 ---
 
-### events() · <small>[🗎](../../src/AppContext.php#L460)</small>
+### events() · <small>[🗎](../../src/AppContext.php#L469)</small>
 
 `public function events(): Psr\EventDispatcher\EventDispatcherInterface`
 
@@ -432,7 +432,7 @@ a real dispatcher via `set(EventDispatcherInterface::class, ...)`.
 
 ---
 
-### cache() · <small>[🗎](../../src/AppContext.php#L473)</small>
+### cache() · <small>[🗎](../../src/AppContext.php#L482)</small>
 
 `public function cache(): Psr\SimpleCache\CacheInterface`
 
@@ -447,7 +447,7 @@ registered (always reports a miss). Register a real cache via
 
 ---
 
-### queue() · <small>[🗎](../../src/AppContext.php#L490)</small>
+### queue() · <small>[🗎](../../src/AppContext.php#L499)</small>
 
 `public function queue(): Azera\Queue\QueueInterface`
 
@@ -469,7 +469,7 @@ Register a queue via `set(QueueInterface::class, ...)`.
 
 ---
 
-### config() · <small>[🗎](../../src/AppContext.php#L506)</small>
+### config() · <small>[🗎](../../src/AppContext.php#L515)</small>
 
 `public function config(): Azera\Config\Config`
 
@@ -483,7 +483,7 @@ if none has been registered.
 
 ---
 
-### pipeline() · <small>[🗎](../../src/AppContext.php#L529)</small>
+### pipeline() · <small>[🗎](../../src/AppContext.php#L538)</small>
 
 `public function pipeline(array $interceptors = []): Azera\Aop\Pipeline`
 
@@ -513,7 +513,7 @@ $result = $ctx->pipeline([new RetryInterceptor(3), new LogInterceptor($logger)])
 
 ---
 
-### registerInterceptor() · <small>[🗎](../../src/AppContext.php#L552)</small>
+### registerInterceptor() · <small>[🗎](../../src/AppContext.php#L561)</small>
 
 `public function registerInterceptor(string $adviceClass, Azera\Aop\InterceptorInterface|callable $interceptor): void`
 
@@ -544,7 +544,7 @@ without constructing anything during bootstrap.
 
 ---
 
-### registerInterceptors() · <small>[🗎](../../src/AppContext.php#L575)</small>
+### registerInterceptors() · <small>[🗎](../../src/AppContext.php#L584)</small>
 
 `public function registerInterceptors(array $interceptors): void`
 
@@ -574,7 +574,7 @@ order: all interceptors are visible to the single rebuild that follows.
 
 ---
 
-### aopCacheDir() · <small>[🗎](../../src/AppContext.php#L683)</small>
+### aopCacheDir() · <small>[🗎](../../src/AppContext.php#L692)</small>
 
 `public function aopCacheDir(): string`
 
@@ -588,7 +588,7 @@ Get the effective proxy cache directory.
 
 ---
 
-### setAopCacheDir() · <small>[🗎](../../src/AppContext.php#L696)</small>
+### setAopCacheDir() · <small>[🗎](../../src/AppContext.php#L705)</small>
 
 `public function setAopCacheDir(string|null $dir = null): void`
 
@@ -609,7 +609,7 @@ Pass null to use the default temporary directory with OPcache-cached proxies.
 
 ---
 
-### session() · <small>[🗎](../../src/AppContext.php#L767)</small>
+### session() · <small>[🗎](../../src/AppContext.php#L776)</small>
 
 `public function session(): Azera\Http\Session|null`
 
@@ -622,7 +622,7 @@ Get the Session instance, or null until `setSession()` binds one.
 
 ---
 
-### setSession() · <small>[🗎](../../src/AppContext.php#L778)</small>
+### setSession() · <small>[🗎](../../src/AppContext.php#L787)</small>
 
 `public function setSession(Azera\Http\Session $session): void`
 
@@ -641,7 +641,7 @@ Set the Session instance.
 
 ---
 
-### flash() · <small>[🗎](../../src/AppContext.php#L798)</small>
+### flash() · <small>[🗎](../../src/AppContext.php#L807)</small>
 
 `public function flash(): Azera\Http\Flash`
 
@@ -666,7 +666,7 @@ CLI task or a unit test.
 
 ---
 
-### route() · <small>[🗎](../../src/AppContext.php#L807)</small>
+### route() · <small>[🗎](../../src/AppContext.php#L816)</small>
 
 `public function route(): Azera\Core\ResolvedRoute|null`
 
@@ -679,7 +679,7 @@ Get the current resolved route information.
 
 ---
 
-### setRoute() · <small>[🗎](../../src/AppContext.php#L817)</small>
+### setRoute() · <small>[🗎](../../src/AppContext.php#L826)</small>
 
 `public function setRoute(Azera\Core\ResolvedRoute $route): void`
 
@@ -698,7 +698,7 @@ Set the current resolved route information.
 
 ---
 
-### clearRequestScope() · <small>[🗎](../../src/AppContext.php#L830)</small>
+### clearRequestScope() · <small>[🗎](../../src/AppContext.php#L839)</small>
 
 `public function clearRequestScope(): void`
 
@@ -716,7 +716,7 @@ Safe to call repeatedly.
 
 ---
 
-### set() · <small>[🗎](../../src/AppContext.php#L864)</small>
+### set() · <small>[🗎](../../src/AppContext.php#L877)</small>
 
 `public function set(string $id, callable|object|null $service = null): void`
 
@@ -724,6 +724,10 @@ Register a service instance or lazy factory in the context.
 
 Registered callables are treated as zero-argument factories. They are invoked on
 first resolution and their returned object is cached for subsequent lookups.
+
+A null (or omitted) `$service` registers the id itself, which `get()` reads
+as "autowire this class". To remove a registration and fall back to the
+built-in default, use `unset()`.
 
 **Parameters**
 
@@ -739,7 +743,7 @@ first resolution and their returned object is cached for subsequent lookups.
 
 ---
 
-### setLazy() · <small>[🗎](../../src/AppContext.php#L895)</small>
+### setLazy() · <small>[🗎](../../src/AppContext.php#L908)</small>
 
 `public function setLazy(string $id, callable $factory): void`
 
@@ -768,7 +772,32 @@ and `tryGet()` returns null, exactly as for a factory registered via `set()`.
 
 ---
 
-### has() · <small>[🗎](../../src/AppContext.php#L907)</small>
+### unset() · <small>[🗎](../../src/AppContext.php#L925)</small>
+
+`public function unset(string $id): void`
+
+Remove a service registration and its cached instance.
+
+The counterpart of `set()`/`setLazy()`: a listener or
+interceptor wired for a period of work can be deactivated again without
+rebuilding the context.
+A built-in service falls back to its default definition; any other id is
+dropped, so `has()` is false and `get()` throws or autowires the class.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$id` | string | - | The identifier of the service to remove. |
+
+**Return value**
+
+- Type: `void`
+
+
+---
+
+### has() · <small>[🗎](../../src/AppContext.php#L942)</small>
 
 `public function has(string $id): bool`
 
@@ -788,7 +817,7 @@ Check if a service is registered in the context.
 
 ---
 
-### get() · <small>[🗎](../../src/AppContext.php#L925)</small>
+### get() · <small>[🗎](../../src/AppContext.php#L960)</small>
 
 `public function get(string $id): object`
 
@@ -817,7 +846,7 @@ auto-wire and instantiate it.
 
 ---
 
-### tryGet() · <small>[🗎](../../src/AppContext.php#L955)</small>
+### tryGet() · <small>[🗎](../../src/AppContext.php#L990)</small>
 
 `public function tryGet(string $id): object|null`
 
@@ -843,7 +872,7 @@ or if a registered factory currently resolves to null.
 
 ---
 
-### getOrNull() · <small>[🗎](../../src/AppContext.php#L982)</small>
+### getOrNull() · <small>[🗎](../../src/AppContext.php#L1017)</small>
 
 `public function getOrNull(string $id): object|null`
 
@@ -867,7 +896,7 @@ explicitly.
 
 ---
 
-### resolved() · <small>[🗎](../../src/AppContext.php#L993)</small>
+### resolved() · <small>[🗎](../../src/AppContext.php#L1028)</small>
 
 `public function resolved(string $id): object|null`
 

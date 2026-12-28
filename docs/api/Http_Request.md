@@ -2,14 +2,13 @@
 
 **Full name:** [Azera\Http\Request](../../src/Http/Request.php)
 
-Class Request
 A simple HTTP request handler that abstracts away PHP's superglobals and provides convenient methods to access request data.
 
 It also handles method overrides, proxy headers, content negotiation, and file uploads in a consistent way.
 
 ## Public methods
 
-### __construct() · <small>[🗎](../../src/Http/Request.php#L26)</small>
+### __construct() · <small>[🗎](../../src/Http/Request.php#L36)</small>
 
 `public function __construct(array|null $server = null, array|null $get = null, array|null $post = null, array|null $files = null, bool $trustProxyHeaders = false, array|null $cookies = null): mixed`
 
@@ -31,7 +30,7 @@ It also handles method overrides, proxy headers, content negotiation, and file u
 
 ---
 
-### body() · <small>[🗎](../../src/Http/Request.php#L49)</small>
+### body() · <small>[🗎](../../src/Http/Request.php#L57)</small>
 
 `public function body(): string`
 
@@ -45,7 +44,7 @@ Caches the body since php://input can only be read once
 
 ---
 
-### setRawBody() · <small>[🗎](../../src/Http/Request.php#L71)</small>
+### setRawBody() · <small>[🗎](../../src/Http/Request.php#L79)</small>
 
 `public function setRawBody(string $body): static`
 
@@ -75,7 +74,7 @@ GET in a worker is exactly the case that must not touch `php://input`.
 
 ---
 
-### jsonBody() · <small>[🗎](../../src/Http/Request.php#L84)</small>
+### jsonBody() · <small>[🗎](../../src/Http/Request.php#L92)</small>
 
 `public function jsonBody(bool $assoc = true): mixed`
 
@@ -99,27 +98,7 @@ Get and parse JSON request body
 
 ---
 
-### input() · <small>[🗎](../../src/Http/Request.php#L104)</small>
-
-`public function input(string|null $name = null, mixed $default = null): mixed`
-
-Get an input parameter from the request (POST takes precedence over GET)
-
-**Parameters**
-
-| Name | Type | Default | Description |
-|---|---|---|---|
-| `$name` | string\|null | `null` |  |
-| `$default` | mixed | `null` |  |
-
-**Return value**
-
-- Type: `mixed`
-
-
----
-
-### query() · <small>[🗎](../../src/Http/Request.php#L119)</small>
+### query() · <small>[🗎](../../src/Http/Request.php#L112)</small>
 
 `public function query(string|null $name = null, mixed $default = null): mixed`
 
@@ -139,27 +118,27 @@ Get a query parameter from the request
 
 ---
 
-### get() · <small>[🗎](../../src/Http/Request.php#L134)</small>
+### setQuery() · <small>[🗎](../../src/Http/Request.php#L125)</small>
 
-`public function get(string|null $name = null, mixed $default = null): mixed`
+`public function setQuery(string $name, string $value): static`
 
-Get a query parameter from the request
+Set a query parameter for the request.
 
 **Parameters**
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `$name` | string\|null | `null` |  |
-| `$default` | mixed | `null` |  |
+| `$name` | string | - |  |
+| `$value` | string | - |  |
 
 **Return value**
 
-- Type: `mixed`
+- Type: `static`
 
 
 ---
 
-### post() · <small>[🗎](../../src/Http/Request.php#L148)</small>
+### post() · <small>[🗎](../../src/Http/Request.php#L138)</small>
 
 `public function post(string|null $name = null, mixed $default = null): mixed`
 
@@ -179,7 +158,47 @@ Get a POST parameter from the request
 
 ---
 
-### cookies() · <small>[🗎](../../src/Http/Request.php#L161)</small>
+### setPost() · <small>[🗎](../../src/Http/Request.php#L151)</small>
+
+`public function setPost(string $name, string $value): static`
+
+Set a POST parameter for the request.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$name` | string | - |  |
+| `$value` | string | - |  |
+
+**Return value**
+
+- Type: `static`
+
+
+---
+
+### input() · <small>[🗎](../../src/Http/Request.php#L164)</small>
+
+`public function input(string|null $name = null, mixed $default = null): mixed`
+
+Get an input parameter from the request (POST takes precedence over GET)
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$name` | string\|null | `null` |  |
+| `$default` | mixed | `null` |  |
+
+**Return value**
+
+- Type: `mixed`
+
+
+---
+
+### cookies() · <small>[🗎](../../src/Http/Request.php#L178)</small>
 
 `public function cookies(): array`
 
@@ -192,7 +211,7 @@ Get the cookies the client sent.
 
 ---
 
-### cookie() · <small>[🗎](../../src/Http/Request.php#L174)</small>
+### cookie() · <small>[🗎](../../src/Http/Request.php#L191)</small>
 
 `public function cookie(string $name, mixed $default = null): mixed`
 
@@ -212,7 +231,27 @@ Get a cookie value from the request
 
 ---
 
-### server() · <small>[🗎](../../src/Http/Request.php#L193)</small>
+### setCookie() · <small>[🗎](../../src/Http/Request.php#L202)</small>
+
+`public function setCookie(string $name, string $value): static`
+
+Set a cookie for the request.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$name` | string | - |  |
+| `$value` | string | - |  |
+
+**Return value**
+
+- Type: `static`
+
+
+---
+
+### server() · <small>[🗎](../../src/Http/Request.php#L222)</small>
 
 `public function server(string|null $name = null, mixed $default = null): mixed`
 
@@ -232,7 +271,27 @@ Get a server variable from the request
 
 ---
 
-### header() · <small>[🗎](../../src/Http/Request.php#L202)</small>
+### setServer() · <small>[🗎](../../src/Http/Request.php#L236)</small>
+
+`public function setServer(string $name, string $value): static`
+
+Set a server variable for the request.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$name` | string | - |  |
+| `$value` | string | - |  |
+
+**Return value**
+
+- Type: `static`
+
+
+---
+
+### header() · <small>[🗎](../../src/Http/Request.php#L243)</small>
 
 `public function header(string $name, mixed $default = null): mixed`
 
@@ -252,10 +311,12 @@ Get a request header value (case-insensitive).
 
 ---
 
-### hasInput() · <small>[🗎](../../src/Http/Request.php#L224)</small>
+### hasInput() · <small>[🗎](../../src/Http/Request.php#L270)</small>
 
 `public function hasInput(string $name): bool`
 
+Check if a query parameter exists.
+
 **Parameters**
 
 | Name | Type | Default | Description |
@@ -269,10 +330,12 @@ Get a request header value (case-insensitive).
 
 ---
 
-### hasQuery() · <small>[🗎](../../src/Http/Request.php#L229)</small>
+### hasQuery() · <small>[🗎](../../src/Http/Request.php#L281)</small>
 
 `public function hasQuery(string $name): bool`
 
+Check if a query parameter exists.
+
 **Parameters**
 
 | Name | Type | Default | Description |
@@ -286,10 +349,12 @@ Get a request header value (case-insensitive).
 
 ---
 
-### hasPost() · <small>[🗎](../../src/Http/Request.php#L234)</small>
+### hasPost() · <small>[🗎](../../src/Http/Request.php#L291)</small>
 
 `public function hasPost(string $name): bool`
 
+Check if a POST parameter exists.
+
 **Parameters**
 
 | Name | Type | Default | Description |
@@ -303,7 +368,45 @@ Get a request header value (case-insensitive).
 
 ---
 
-### method() · <small>[🗎](../../src/Http/Request.php#L243)</small>
+### hasCookie() · <small>[🗎](../../src/Http/Request.php#L301)</small>
+
+`public function hasCookie(string $name): bool`
+
+Check if a cookie exists.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$name` | string | - |  |
+
+**Return value**
+
+- Type: `bool`
+
+
+---
+
+### hasServer() · <small>[🗎](../../src/Http/Request.php#L311)</small>
+
+`public function hasServer(string $name): bool`
+
+Check if a server variable exists.
+
+**Parameters**
+
+| Name | Type | Default | Description |
+|---|---|---|---|
+| `$name` | string | - |  |
+
+**Return value**
+
+- Type: `bool`
+
+
+---
+
+### method() · <small>[🗎](../../src/Http/Request.php#L320)</small>
 
 `public function method(): string`
 
@@ -316,7 +419,7 @@ Get the HTTP method of the request, accounting for method overrides in POST requ
 
 ---
 
-### isPost() · <small>[🗎](../../src/Http/Request.php#L265)</small>
+### isPost() · <small>[🗎](../../src/Http/Request.php#L342)</small>
 
 `public function isPost(): bool`
 
@@ -329,7 +432,7 @@ Checks whether the request method is POST
 
 ---
 
-### scheme() · <small>[🗎](../../src/Http/Request.php#L274)</small>
+### scheme() · <small>[🗎](../../src/Http/Request.php#L351)</small>
 
 `public function scheme(): string`
 
@@ -342,7 +445,7 @@ Get the request scheme (http or https)
 
 ---
 
-### isSecure() · <small>[🗎](../../src/Http/Request.php#L290)</small>
+### isSecure() · <small>[🗎](../../src/Http/Request.php#L367)</small>
 
 `public function isSecure(): bool`
 
@@ -355,7 +458,7 @@ Checks whether request has been made using HTTPS
 
 ---
 
-### host() · <small>[🗎](../../src/Http/Request.php#L299)</small>
+### host() · <small>[🗎](../../src/Http/Request.php#L376)</small>
 
 `public function host(): string`
 
@@ -368,7 +471,7 @@ Get the host name of the request, accounting for proxy headers and Host header
 
 ---
 
-### port() · <small>[🗎](../../src/Http/Request.php#L317)</small>
+### port() · <small>[🗎](../../src/Http/Request.php#L394)</small>
 
 `public function port(): int`
 
@@ -381,7 +484,7 @@ Get the port number of the request, accounting for proxy headers and Host header
 
 ---
 
-### uri() · <small>[🗎](../../src/Http/Request.php#L340)</small>
+### uri() · <small>[🗎](../../src/Http/Request.php#L417)</small>
 
 `public function uri(): string`
 
@@ -394,7 +497,7 @@ Get the full URI of the request
 
 ---
 
-### path() · <small>[🗎](../../src/Http/Request.php#L349)</small>
+### path() · <small>[🗎](../../src/Http/Request.php#L426)</small>
 
 `public function path(): string`
 
@@ -407,7 +510,7 @@ Get the path component of the request URI (without query string)
 
 ---
 
-### clientIp() · <small>[🗎](../../src/Http/Request.php#L360)</small>
+### clientIp() · <small>[🗎](../../src/Http/Request.php#L437)</small>
 
 `public function clientIp(bool $trustForwarded = false): string|false`
 
@@ -426,7 +529,7 @@ Get the client IP address, accounting for proxy headers if trusted
 
 ---
 
-### acceptableContent() · <small>[🗎](../../src/Http/Request.php#L443)</small>
+### acceptableContent() · <small>[🗎](../../src/Http/Request.php#L520)</small>
 
 `public function acceptableContent(bool $sort = false): array`
 
@@ -446,7 +549,7 @@ Get the list of acceptable content types from the Accept header, with quality fa
 
 ---
 
-### bestAccept() · <small>[🗎](../../src/Http/Request.php#L452)</small>
+### bestAccept() · <small>[🗎](../../src/Http/Request.php#L529)</small>
 
 `public function bestAccept(): string`
 
@@ -459,7 +562,7 @@ Get the best acceptable content type from the Accept header
 
 ---
 
-### languages() · <small>[🗎](../../src/Http/Request.php#L462)</small>
+### languages() · <small>[🗎](../../src/Http/Request.php#L539)</small>
 
 `public function languages(bool $sort = false): array`
 
@@ -479,7 +582,7 @@ Get the list of acceptable languages from the Accept-Language header, with quali
 
 ---
 
-### bestLanguage() · <small>[🗎](../../src/Http/Request.php#L471)</small>
+### bestLanguage() · <small>[🗎](../../src/Http/Request.php#L548)</small>
 
 `public function bestLanguage(): string`
 
@@ -492,7 +595,7 @@ Get the best acceptable language from the Accept-Language header
 
 ---
 
-### encodings() · <small>[🗎](../../src/Http/Request.php#L481)</small>
+### encodings() · <small>[🗎](../../src/Http/Request.php#L558)</small>
 
 `public function encodings(bool $sort = false): array`
 
@@ -512,7 +615,7 @@ Get the list of acceptable encodings from the Accept-Encoding header, with quali
 
 ---
 
-### bestEncoding() · <small>[🗎](../../src/Http/Request.php#L490)</small>
+### bestEncoding() · <small>[🗎](../../src/Http/Request.php#L567)</small>
 
 `public function bestEncoding(): string`
 
@@ -525,7 +628,7 @@ Get the best acceptable encoding from the Accept-Encoding header
 
 ---
 
-### charsets() · <small>[🗎](../../src/Http/Request.php#L500)</small>
+### charsets() · <small>[🗎](../../src/Http/Request.php#L577)</small>
 
 `public function charsets(bool $sort = false): array`
 
@@ -545,7 +648,7 @@ Get the list of acceptable charsets from the Accept-Charset header, with quality
 
 ---
 
-### bestCharset() · <small>[🗎](../../src/Http/Request.php#L509)</small>
+### bestCharset() · <small>[🗎](../../src/Http/Request.php#L586)</small>
 
 `public function bestCharset(): string`
 
@@ -558,7 +661,7 @@ Get the best acceptable charset from the Accept-Charset header
 
 ---
 
-### isJson() · <small>[🗎](../../src/Http/Request.php#L555)</small>
+### isJson() · <small>[🗎](../../src/Http/Request.php#L632)</small>
 
 `public function isJson(): bool`
 
@@ -571,7 +674,7 @@ Checks whether the request expects a JSON response based on Content-Type or Acce
 
 ---
 
-### isAjax() · <small>[🗎](../../src/Http/Request.php#L572)</small>
+### isAjax() · <small>[🗎](../../src/Http/Request.php#L649)</small>
 
 `public function isAjax(): bool`
 
@@ -584,7 +687,7 @@ Checks whether the request is an AJAX request based on X-Requested-With header o
 
 ---
 
-### basicAuth() · <small>[🗎](../../src/Http/Request.php#L584)</small>
+### basicAuth() · <small>[🗎](../../src/Http/Request.php#L661)</small>
 
 `public function basicAuth(): array|null`
 
@@ -598,7 +701,7 @@ Get Basic Auth credentials from the request, accounting for different server con
 
 ---
 
-### authorization() · <small>[🗎](../../src/Http/Request.php#L618)</small>
+### authorization() · <small>[🗎](../../src/Http/Request.php#L695)</small>
 
 `public function authorization(): array|null`
 
@@ -612,7 +715,7 @@ Get any HTTP auth scheme from the request
 
 ---
 
-### userAgent() · <small>[🗎](../../src/Http/Request.php#L643)</small>
+### userAgent() · <small>[🗎](../../src/Http/Request.php#L720)</small>
 
 `public function userAgent(): string`
 
@@ -625,7 +728,7 @@ Get the User-Agent string from the request headers
 
 ---
 
-### contentType() · <small>[🗎](../../src/Http/Request.php#L652)</small>
+### contentType() · <small>[🗎](../../src/Http/Request.php#L729)</small>
 
 `public function contentType(): string`
 
@@ -638,7 +741,7 @@ Get the Content-Type header from the request
 
 ---
 
-### file() · <small>[🗎](../../src/Http/Request.php#L705)</small>
+### file() · <small>[🗎](../../src/Http/Request.php#L782)</small>
 
 `public function file(string $key): Azera\Http\UploadedFile|null`
 
@@ -657,7 +760,7 @@ Get the first uploaded file for a given field name, or null if not present
 
 ---
 
-### files() · <small>[🗎](../../src/Http/Request.php#L723)</small>
+### files() · <small>[🗎](../../src/Http/Request.php#L800)</small>
 
 `public function files(string $key): array`
 

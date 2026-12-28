@@ -227,7 +227,7 @@ User::create($data);
 `Paginator` wraps any `Query`, handles `LIMIT`/`OFFSET`, and runs an automatic total-count query.
 
 ```php
-$page = max(1, (int)$ctx->request()->get('page', 1));
+$page = max(1, (int)$ctx->request()->query('page', 1));
 $paginator = User::query()
     ->where('status', 'active')
     ->orderBy('name')
@@ -334,7 +334,7 @@ Composer installs a platform-specific proxy in `vendor/bin` (`vendor\bin\azera.b
 
 You do not need to create a `console.php` to run tasks; the Composer-installed `azera` command can run them directly. A custom `console.php` is optional if you want your own project entry point.
 
-**Optional `task.php`** — minimal custom entry point:
+**Optional `console.php`** — minimal custom entry point:
 
 ```php
 <?php
@@ -346,6 +346,7 @@ $console = new Console();
 // App\Tasks is included automatically; add other namespaces if needed:
 // $console->addNamespace('App\\Admin\\Tasks');
 $console->process(array_slice($argv, 1));
+exit($console->getExitCode());
 ```
 
 **Create a task** — extend `Task`, add `*Action` methods:
@@ -381,9 +382,9 @@ class DatabaseTask extends Task
 **Run tasks** from the command line — options are separated from positional arguments automatically:
 
 ```bash
-php task.php database migrate latest --direction=down
-php task.php help               # overview with all tasks and actions
-php task.php help database      # detail page for one task
+php console.php database migrate latest --direction=down
+php console.php help               # overview with all tasks and actions
+php console.php help database      # detail page for one task
 ```
 
 **Using Built-in Tasks**
@@ -392,13 +393,13 @@ Azera includes a built-in `model` task that synchronizes PHP models with the dat
 
 ```bash
 # Preview differences between your models and the database
-php task.php model sync-all
+php console.php model sync-all
 
 # Apply changes (writes to files)
-php task.php model sync-all src/Models --apply --generate-accessors
+php console.php model sync-all src/Models --apply --generate-accessors
 
 # Scaffold a new model class
-php task.php model new Order
+php console.php model new Order
 ```
 
 `model sync-all` and `model new` auto-resolve the target directory from PSR-4 entries in `composer.json`. See [CLI Tasks](docs/08-CLI-TASKS.md) for all options.
@@ -420,7 +421,7 @@ your-project/
 │   ├── index.php        # Web entry point
 │   └── assets/
 ├── views/               # View templates
-├── task.php             # CLI entry point
+├── console.php          # CLI entry point
 ├── composer.json
 └── .gitignore
 ```

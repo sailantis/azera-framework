@@ -581,7 +581,7 @@ every benchmark entry point do.
 
 ---
 
-### customTypes() · <small>[🗎](../../src/Core/Router.php#L2287)</small>
+### customTypes() · <small>[🗎](../../src/Core/Router.php#L2288)</small>
 
 `public function customTypes(): array`
 
@@ -601,7 +601,7 @@ visible where it matters.
 
 ---
 
-### setCachePath() · <small>[🗎](../../src/Core/Router.php#L2356)</small>
+### setCachePath() · <small>[🗎](../../src/Core/Router.php#L2357)</small>
 
 `public function setCachePath(string|null $path): static`
 
@@ -623,7 +623,7 @@ derived default path; use `self::disableCache()` to opt out.
 
 ---
 
-### disableCache() · <small>[🗎](../../src/Core/Router.php#L2389)</small>
+### disableCache() · <small>[🗎](../../src/Core/Router.php#L2390)</small>
 
 `public function disableCache(): static`
 
@@ -640,7 +640,7 @@ uncached benchmarks when bootstrap always declares `cached()` units.
 
 ---
 
-### cachePath() · <small>[🗎](../../src/Core/Router.php#L2432)</small>
+### cachePath() · <small>[🗎](../../src/Core/Router.php#L2433)</small>
 
 `public function cachePath(): string|null`
 
@@ -659,7 +659,7 @@ The derived path is available only after route units are declared.
 
 ---
 
-### resolvedCachePath() · <small>[🗎](../../src/Core/Router.php#L2468)</small>
+### resolvedCachePath() · <small>[🗎](../../src/Core/Router.php#L2469)</small>
 
 `public function resolvedCachePath(): string|null`
 
@@ -675,7 +675,7 @@ cache a name that the application has not actually opted into.
 
 ---
 
-### setRevalidateFreq() · <small>[🗎](../../src/Core/Router.php#L2483)</small>
+### setRevalidateFreq() · <small>[🗎](../../src/Core/Router.php#L2484)</small>
 
 `public function setRevalidateFreq(int $seconds): static`
 
@@ -699,7 +699,7 @@ are never reused, so the next rebuild checks the current files.
 
 ---
 
-### getRevalidateFreq() · <small>[🗎](../../src/Core/Router.php#L2495)</small>
+### getRevalidateFreq() · <small>[🗎](../../src/Core/Router.php#L2496)</small>
 
 `public function getRevalidateFreq(): int`
 
@@ -712,7 +712,7 @@ How many seconds a positive freshness verdict is reused for.
 
 ---
 
-### cached() · <small>[🗎](../../src/Core/Router.php#L2519)</small>
+### cached() · <small>[🗎](../../src/Core/Router.php#L2520)</small>
 
 `public function cached(array|string $files, callable $build): static`
 
@@ -745,7 +745,7 @@ disabled, callbacks run immediately. Declaring a block enables caching;
 
 ---
 
-### cachedSources() · <small>[🗎](../../src/Core/Router.php#L2591)</small>
+### cachedSources() · <small>[🗎](../../src/Core/Router.php#L2592)</small>
 
 `public function cachedSources(): array`
 
@@ -758,7 +758,7 @@ The declared source files of every unit, deduplicated, in declaration order.
 
 ---
 
-### warnOnWriteFailure() · <small>[🗎](../../src/Core/Router.php#L2936)</small>
+### warnOnWriteFailure() · <small>[🗎](../../src/Core/Router.php#L2937)</small>
 
 `public function warnOnWriteFailure(bool $on = true): static`
 
@@ -780,7 +780,7 @@ legitimate configuration, and the only cost is rebuilding per request.
 
 ---
 
-### compileCache() · <small>[🗎](../../src/Core/Router.php#L3114)</small>
+### compileCache() · <small>[🗎](../../src/Core/Router.php#L3115)</small>
 
 `public function compileCache(): int`
 
@@ -797,7 +797,7 @@ the first router read creates a missing table.
 
 ---
 
-### clearCache() · <small>[🗎](../../src/Core/Router.php#L3140)</small>
+### clearCache() · <small>[🗎](../../src/Core/Router.php#L3141)</small>
 
 `public function clearCache(): bool`
 
@@ -811,7 +811,7 @@ Delete the compiled table.
 
 ---
 
-### cacheStatus() · <small>[🗎](../../src/Core/Router.php#L3164)</small>
+### cacheStatus() · <small>[🗎](../../src/Core/Router.php#L3165)</small>
 
 `public function cacheStatus(): array`
 
