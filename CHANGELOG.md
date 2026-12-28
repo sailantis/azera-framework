@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0-rc.3] - 2026-12-28
+
+Third release candidate for 0.8.0; it supersedes 0.8.0-rc.2 and includes
+everything in it. Test suite: 1451 tests, 3337 assertions, 3 skipped.
+
+**`Request::get()` and `Request::setInput()` are removed, and
+`Response::setStatus()` gained an optional body that overriding subclasses must
+accept.** See [docs/UPGRADING.md](docs/UPGRADING.md).
+
+This candidate adds CLI option handling before task construction, a
+pre-construction dispatch listener, request input setters, and joined-column
+validation against the joined model's metadata.
+
 ### Added
 
 - **`AppContext::unset()`.** Removes a service registration and its cached
@@ -943,7 +956,8 @@ with the packaging and tooling a published library is expected to carry.
 characters`. The pipeline now reflects a named class, and over-long keys are
   folded into a fixed-length digest instead of overflowing.
 
-[Unreleased]: https://github.com/sailantis/azera-framework/compare/v0.8.0-rc.2...HEAD
+[Unreleased]: https://github.com/sailantis/azera-framework/compare/v0.8.0-rc.3...HEAD
+[0.8.0-rc.3]: https://github.com/sailantis/azera-framework/releases/tag/v0.8.0-rc.3
 [0.8.0-rc.2]: https://github.com/sailantis/azera-framework/releases/tag/v0.8.0-rc.2
 [0.8.0-rc.1]: https://github.com/sailantis/azera-framework/releases/tag/v0.8.0-rc.1
 [0.7.0]: https://github.com/sailantis/azera-framework/releases/tag/v0.7.0
