@@ -18,6 +18,11 @@ use Azera\Queue\SyncQueue;
 use Azera\Config\Config;
 use PHPUnit\Framework\TestCase;
 
+class ScopeProbeController extends \Azera\Core\Controller
+{
+    public int $requestCounter = 0;
+}
+
 class AppContextAccessorsTest extends TestCase
 {
     protected function setUp(): void
@@ -226,6 +231,51 @@ class AppContextAccessorsTest extends TestCase
         $this->assertSame([], $heap->all());
         $this->assertSame($em, $ctx->entityManager());
         $this->assertSame($heap, $ctx->heap());
+    }
+
+    public function testClearRequestScopeDropsCachedControllers(): void
+    {
+        $ctx        = AppContext::instance();
+        $controller = $ctx->get(ScopeProbeController::class);
+
+        $this->assertSame($controller, $ctx->get(ScopeProbeController::class));
+
+        $ctx->clearRequestScope();
+
+        $this->assertNotSame($controller, $ctx->get(ScopeProbeController::class));
+    }
+
+    public function testClearRequestScopeClearsViewVariablesWithoutResolvingTheViewFactory(): void
+    {
+        $ctx    = AppContext::instance();
+        $built  = 0;
+        $engine = null;
+
+        $ctx->setLazy(
+            \Azera\Core\ViewEngine::class,
+            static function () use (&$built, &$engine): \Azera\Core\ViewEngine {
+                $built++;
+                return $engine = new class extends \Azera\Core\ViewEngine {
+                    public function render(string $view, array $vars = []): string { return ''; }
+                    public function renderPartial(string $view, array $vars = []): string { return ''; }
+                    public function renderLayout(string $layout, string $content, array $vars = []): string { return ''; }
+                    public function peekVars(): array { return $this->vars; }
+                };
+            }
+        );
+
+        $ctx->clearRequestScope();
+
+        $this->assertSame(0, $built, 'clearRequestScope must not resolve the lazy view factory');
+
+        $view = $ctx->view();
+        $view->setVar('page', 'stale');
+
+        $ctx->clearRequestScope();
+
+        $this->assertSame(1, $built);
+        $this->assertSame($view, $ctx->view());
+        $this->assertSame([], $engine->peekVars());
     }
 
     /**

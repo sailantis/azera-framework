@@ -1,6 +1,7 @@
 <?php
 namespace Azera\Core;
 
+use Azera\Lifecycle\RequestScoped;
 use LogicException;
 use RuntimeException;
 
@@ -12,7 +13,7 @@ use RuntimeException;
  * Concrete engines (NativeEngine, ClarityEngine, …) extend this class and
  * implement the three abstract rendering methods.
  */
-abstract class ViewEngine
+abstract class ViewEngine implements RequestScoped
 {
     protected string $extension; // set by concrete engines
     protected array $namespaces = [];
@@ -153,6 +154,29 @@ abstract class ViewEngine
     {
         $this->vars = [...$this->vars, ...$vars];
         return $this;
+    }
+
+    /**
+     * Drop variables set for a previous request while keeping engine configuration.
+     *
+     * A persistent worker reuses one engine instance, so request state must not
+     * outlive the request that set it.
+     *
+     * @return $this
+     */
+    public function clearVars(): static
+    {
+        $this->vars = [];
+        return $this;
+    }
+
+    /** 
+     * Reset the engine's state for a new request.
+     * Clears all view variables but retains configuration like view path and layout.
+     */
+    public function resetState(): void
+    {
+        $this->vars = [];
     }
 
     /**

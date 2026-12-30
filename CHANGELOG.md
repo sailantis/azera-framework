@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Resident workers no longer leak controller and view state across requests.**
+  `AppContext::clearRequestScope()` now drops cached `Azera\Core\Controller`
+  instances (they hold request state such as filters and pagination) and clears
+  variables set on an already-resolved `ViewEngine` via its new `clearVars()`
+  method.
+
 ## [0.8.0-rc.3] - 2026-12-28
 
 Third release candidate for 0.8.0; it supersedes 0.8.0-rc.2 and includes

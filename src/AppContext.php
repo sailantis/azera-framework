@@ -8,6 +8,7 @@ use Azera\Aop\InterceptorInterface;
 use Azera\Aop\ProxyFactory;
 use Azera\Cache\NullCache;
 use Azera\Config\Config;
+use Azera\Core\Controller;
 use Azera\Core\Dispatcher;
 use Azera\Core\Engines\ClarityEngine;
 use Azera\Core\ErrorHandlerInterface;
@@ -852,9 +853,12 @@ class AppContext
         // Drop any service that must be re-instantiated per request by calling
         // its resetState() hook. Services that hold persistent handles keep
         // them, but clear their per-request state.
-        foreach ($this->serviceInstances as $service) {
+        foreach ($this->serviceInstances as $id => $service) {
             if ($service instanceof RequestScoped) {
                 $service->resetState();
+            } elseif ($service instanceof Controller) {
+                // Controllers hold request-specific state; remove them so a fresh instance is created next request.
+                unset($this->serviceInstances[$id]);
             }
         }
     }
