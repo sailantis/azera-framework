@@ -4,7 +4,7 @@
     "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
     "This file is @generated automatically"
   ],
-  "content-hash": "c2f1910f48517281847494cd36cda1a7",
+  "content-hash": "d3a223b6af8470075c0a55b553603012",
   "packages": [
     {
       "name": "psr/event-dispatcher",
@@ -159,16 +159,16 @@
     },
     {
       "name": "sailantis/clarity-engine",
-      "version": "v0.7.0",
+      "version": "v0.8.0",
       "source": {
         "type": "git",
         "url": "https://github.com/sailantis/clarity-engine.git",
-        "reference": "ff534a1fbc793197d034cc35d727edca69b7bfe6"
+        "reference": "f9f81e8e6ccbca3cee0725bed9acf09187e52f27"
       },
       "dist": {
         "type": "zip",
-        "url": "https://api.github.com/repos/sailantis/clarity-engine/zipball/ff534a1fbc793197d034cc35d727edca69b7bfe6",
-        "reference": "ff534a1fbc793197d034cc35d727edca69b7bfe6",
+        "url": "https://api.github.com/repos/sailantis/clarity-engine/zipball/f9f81e8e6ccbca3cee0725bed9acf09187e52f27",
+        "reference": "f9f81e8e6ccbca3cee0725bed9acf09187e52f27",
         "shasum": ""
       },
       "require": {
@@ -212,7 +212,7 @@
         "issues": "https://github.com/sailantis/clarity-engine/issues",
         "source": "https://github.com/sailantis/clarity-engine"
       },
-      "time": "2026-12-02T03:59:54+00:00"
+      "time": "2027-01-01T01:15:10+00:00"
     }
   ],
   "packages-dev": [

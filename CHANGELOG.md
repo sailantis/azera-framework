@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2027-01-01
+
+Install with `composer require`. Stable release of 0.8.0; it supersedes 0.8.0-rc.3 and
+includes everything in rc.1 through rc.3. Test suite: 1453 tests, 3343 assertions, 3 skipped.
+
+Version 0.8 requires `sailantis/clarity-engine` **0.8** (template warmup), updates cookie
+emission, changes the `Advised` AOP marker to an interface and adds route context groups.
+**`Request::get()` and `Request::setInput()` are removed, and `Response::setStatus()` gained
+an optional body that overriding subclasses must accept.** See
+[docs/UPGRADING.md](docs/UPGRADING.md).
+
 ### Fixed
 
 - **Resident workers no longer leak controller and view state across requests.**
@@ -964,7 +975,8 @@ with the packaging and tooling a published library is expected to carry.
 characters`. The pipeline now reflects a named class, and over-long keys are
   folded into a fixed-length digest instead of overflowing.
 
-[Unreleased]: https://github.com/sailantis/azera-framework/compare/v0.8.0-rc.3...HEAD
+[Unreleased]: https://github.com/sailantis/azera-framework/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/sailantis/azera-framework/releases/tag/v0.8.0
 [0.8.0-rc.3]: https://github.com/sailantis/azera-framework/releases/tag/v0.8.0-rc.3
 [0.8.0-rc.2]: https://github.com/sailantis/azera-framework/releases/tag/v0.8.0-rc.2
 [0.8.0-rc.1]: https://github.com/sailantis/azera-framework/releases/tag/v0.8.0-rc.1
